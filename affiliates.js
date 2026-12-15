@@ -60,3 +60,10 @@ window.AFFILIATES = {
   'traveloka.com':    { wrap: '' },
   'despegar.com':     { wrap: '' }
 };
+
+// ------------------------------------------------------------
+//  LIVE PRICES — address of your price helper (Cloudflare Worker).
+//  Leave '' until the helper is set up; the page then recommends
+//  the best site to search instead of showing prices.
+// ------------------------------------------------------------
+window.PRICE_API = '';

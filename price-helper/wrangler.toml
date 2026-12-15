@@ -1,0 +1,14 @@
+name = "holidayflightfinder-prices"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Sites allowed to ask for prices (comma-separated)
+ALLOWED_ORIGINS = "https://holidayflightfinder.com,https://www.holidayflightfinder.com"
+# Optional: your Travelpayouts marker (partner ID), added to Aviasales booking links.
+# Leave empty if Travelpayouts Drive already tags those links.
+MARKER = ""
+
+# The API token is a secret: set it with
+#   npx wrangler secret put TP_TOKEN
+# Never put it in this file.

@@ -16,3 +16,7 @@ All affiliate settings live in [`affiliates.js`](affiliates.js). After a program
 When at least one ID is filled in, the page shows a short affiliate notice and marks those links `rel="sponsored"`.
 
 Legal pages: [privacy.html](privacy.html) and [affiliate-disclosure.html](affiliate-disclosure.html).
+
+## Live prices (price helper)
+
+The results screen ranks fares and recommends one to book. Fares come from the Travelpayouts flight price feed through a small Cloudflare Worker in [`price-helper/`](price-helper), which keeps the API token secret. Until it is set up (`window.PRICE_API` in `affiliates.js` is empty), the page recommends the best site to search instead.
