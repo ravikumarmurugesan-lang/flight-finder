@@ -5,6 +5,11 @@
 // line below, save, and push (or edit this file on github.com).
 // Anything left as '' keeps that site's links plain.
 //
+// NOTE: Travelpayouts Drive is installed (after cookie consent) and
+// already tags links for Travelpayouts brands (Aviasales, Kiwi.com,
+// Trip.com, Wego, ...). Leave those lines blank here so links are not
+// tagged twice; use this file for programs outside Travelpayouts.
+//
 // Two kinds of setting:
 //   params: extra values added to the end of each link,
 //           e.g. Booking.com's  aid  or Aviasales' marker.
