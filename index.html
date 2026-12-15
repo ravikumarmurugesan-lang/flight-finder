@@ -128,6 +128,116 @@ details .row{margin-top:8px}
 .airs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--line);color:var(--ink);margin-inline-end:4px}
 .tag.h{background:var(--acc);color:#fff}
+/* holiday comparison */
+.hcmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,45%),1fr));gap:10px;margin:0 0 18px}
+@media(max-width:480px){.hcard{padding:10px 12px}.hcard .hp{font-size:24px}}
+.hcmp:empty{display:none}
+.hcard{display:grid;gap:4px;text-align:start;border-radius:16px;padding:14px 16px;border:2px solid color-mix(in srgb,var(--hc) 35%,transparent);background:linear-gradient(160deg,var(--ht),var(--card) 85%);color:var(--ink);font:inherit;cursor:pointer;position:relative}
+.hcard[aria-pressed=true]{border-color:var(--hc);box-shadow:0 0 0 3px color-mix(in srgb,var(--hc) 30%,transparent)}
+.hcard .hn{font:700 20px "Barlow Condensed",sans-serif;color:var(--hc)}
+.hcard .hd{font-size:13px;color:var(--mut)}
+.hcard .hp{font:700 30px/1.05 "Barlow Condensed",sans-serif}
+.hcard .hp small{font:500 13px Barlow,sans-serif;color:var(--mut)}
+.hcard .hs{font-size:13px;color:var(--mut)}
+.hcard .hbest{justify-self:start;margin:0;display:inline;background:var(--c-teal);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:12px}
+.hcard[data-h=xmas]{--hc:#c81e3a;--ht:light-dark(#ffe8ec,#3d1219)}.hcard[data-h=easter]{--hc:#7c3aed;--ht:var(--t-violet)}.hcard[data-h=summer]{--hc:#b45309;--ht:var(--t-sun)}.hcard[data-h=winter]{--hc:#0e7490;--ht:var(--t-teal)}
+.hcmph{grid-column:1/-1;font:700 20px "Barlow Condensed",sans-serif;margin:0}
+/* ===== Colourful theme ===== */
+:root{--c-coral:#ff5a36;--c-sun:#ffb020;--c-teal:#0fa89a;--c-violet:#7c3aed;--c-pink:#e83e8c;--c-blue:#0a5bd3;
+--t-coral:light-dark(#fff0eb,#3a1d16);--t-sun:light-dark(#fff6e0,#3a2c10);--t-teal:light-dark(#e3f8f5,#0f322f);--t-violet:light-dark(#f1eaff,#261a45);--t-pink:light-dark(#ffeaf3,#3b1628);--t-blue:light-dark(#e8f1ff,#132e52);
+--bg:light-dark(#f7f8ff,#0b1224)}
+body{background:
+ radial-gradient(900px 500px at 100% 0,light-dark(#ffe9f2,#2a1430) 0,transparent 60%) fixed,
+ radial-gradient(800px 600px at 0 100%,light-dark(#e2f7ff,#0b2a3a) 0,transparent 60%) fixed,var(--bg)}
+header{position:relative;overflow:hidden;padding-bottom:70px;
+ background:linear-gradient(125deg,#3416a3 0%,#0a5bd3 42%,#0aa6c9 78%,#19c3a3 100%)}
+header::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;right:-120px;top:-170px;
+ width:300px;height:300px;right:-60px;top:-110px;background:radial-gradient(circle,#ffe27a 0,#ffc94a 38%,#ffc94a00 70%);mix-blend-mode:screen;opacity:.9;pointer-events:none}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:46px;pointer-events:none;
+ background:var(--bg);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 46' preserveAspectRatio='none'%3E%3Cpath d='M0 30 C240 0 480 46 720 24 S1200 0 1440 26 V46 H0Z'/%3E%3C/svg%3E") center/100% 100%;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 46' preserveAspectRatio='none'%3E%3Cpath d='M0 30 C240 0 480 46 720 24 S1200 0 1440 26 V46 H0Z'/%3E%3C/svg%3E") center/100% 100%}
+header .wrap{position:relative;z-index:1}
+.cloud{display:none}@media(min-width:1100px){.cloud{display:block}}.cloud{position:absolute;z-index:0;pointer-events:none;opacity:.22;fill:#fff}
+.hi{background:linear-gradient(90deg,#ffd23f,#ff9f6b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kick{display:inline-flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.kick span{font:600 13px Barlow,sans-serif;padding:4px 12px;border-radius:20px;background:#ffffff26;color:#fff;border:1px solid #ffffff40}
+form,.route{border-radius:20px;box-shadow:0 18px 40px #1a0b5a40}
+.route{border-top:6px solid var(--c-sun)}
+form.wiz{border-top:6px solid var(--c-pink)}
+/* step dots, one colour each */
+.prog li:nth-child(1){--sc:var(--c-coral)}.prog li:nth-child(2){--sc:var(--c-sun)}.prog li:nth-child(3){--sc:var(--c-teal)}.prog li:nth-child(4){--sc:var(--c-violet)}.prog li:nth-child(5){--sc:var(--c-pink)}
+.prog i{border-color:var(--sc);color:var(--sc)}
+.prog button.done i{background:var(--sc);border-color:var(--sc);color:#fff}
+.prog button[aria-current=step] i{background:var(--sc);border-color:var(--sc);color:#fff;box-shadow:0 0 0 5px color-mix(in srgb,var(--sc) 25%,transparent)}
+.step legend::after{content:"";display:block;width:56px;height:5px;border-radius:3px;margin-top:8px;background:linear-gradient(90deg,var(--c-coral),var(--c-pink),var(--c-violet))}
+.go{background:linear-gradient(135deg,#ff7a2f,#ff4d6d);box-shadow:0 6px 16px #ff4d6d40}
+@media(prefers-reduced-motion:no-preference){.go{transition:transform .15s,box-shadow .15s}.go:hover{transform:translateY(-1px);box-shadow:0 10px 22px #ff4d6d55}}
+.seg button[aria-pressed=true]{background:linear-gradient(135deg,var(--c-violet),var(--c-blue))}
+/* priority cards */
+.opts button{position:relative;padding-inline-start:62px}
+.opts button::before{position:absolute;inset-inline-start:14px;top:50%;translate:0 -50%;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:20px}
+.opts [data-p=cheap]::before{content:"💰";background:var(--t-teal)}
+.opts [data-p=value]::before{content:"👨‍👩‍👧";background:var(--t-violet)}
+.opts [data-p=fast]::before{content:"⚡";background:var(--t-coral)}
+.opts [data-p=cheap][aria-checked=true]{border-color:var(--c-teal);background:var(--t-teal)}
+.opts [data-p=value][aria-checked=true]{border-color:var(--c-violet);background:var(--t-violet)}
+.opts [data-p=fast][aria-checked=true]{border-color:var(--c-coral);background:var(--t-coral)}
+.opts button[aria-checked=true] b::after{color:inherit}
+/* holiday chips by season */
+#hol button{border-width:2px}
+#hol [data-h=xmas]{--hc:#c81e3a;--ht:light-dark(#ffe8ec,#3d1219)}#hol [data-h=xmas]::before{content:"🎄 "}
+#hol [data-h=easter]{--hc:#7c3aed;--ht:var(--t-violet)}#hol [data-h=easter]::before{content:"🐣 "}
+#hol [data-h=summer]{--hc:#b45309;--ht:var(--t-sun)}#hol [data-h=summer]::before{content:"☀️ "}
+#hol [data-h=winter]{--hc:#0e7490;--ht:var(--t-teal)}#hol [data-h=winter]::before{content:"❄️ "}
+#hol button{background:var(--ht);border-color:color-mix(in srgb,var(--hc) 40%,transparent)}
+#hol button[aria-pressed=true]{background:var(--hc);border-color:var(--hc);color:#fff}
+/* section headings */
+.ico{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border-radius:.35em;margin-inline-end:.35em;font-size:.8em;vertical-align:.08em;background:var(--ib,var(--t-blue))}
+/* recommendation */
+.rec{border:0;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(135deg,var(--c-sun),var(--c-coral),var(--c-pink),var(--c-violet)) border-box;border:3px solid transparent;box-shadow:0 16px 36px #ff4d6d26}
+.rec .badge{background:linear-gradient(135deg,var(--c-coral),var(--c-pink))}
+.rprice{background:linear-gradient(160deg,var(--t-sun),var(--t-pink))}
+.why li:nth-child(4n+1)::before{background:var(--c-teal)}.why li:nth-child(4n+2)::before{background:var(--c-violet)}.why li:nth-child(4n+3)::before{background:var(--c-coral)}.why li:nth-child(4n)::before{background:var(--c-blue)}
+/* colourful cards */
+.offer,.best a,.vs div,.calc,.item{border-top-width:4px}
+.offers .offer:nth-of-type(5n+1),.best a:nth-child(5n+1),.list .item:nth-child(5n+1){border-top-color:var(--c-coral)}
+.offers .offer:nth-of-type(5n+2),.best a:nth-child(5n+2),.list .item:nth-child(5n+2){border-top-color:var(--c-sun)}
+.offers .offer:nth-of-type(5n+3),.best a:nth-child(5n+3),.list .item:nth-child(5n+3){border-top-color:var(--c-teal)}
+.offers .offer:nth-of-type(5n+4),.best a:nth-child(5n+4),.list .item:nth-child(5n+4){border-top-color:var(--c-violet)}
+.offers .offer:nth-of-type(5n),.best a:nth-child(5n),.list .item:nth-child(5n){border-top-color:var(--c-pink)}
+.best a.top{background:linear-gradient(135deg,#ff7a2f,#ff4d6d);border-color:transparent}
+.calc{border-top-color:var(--c-teal)}
+.vs div:first-child{border-top-color:var(--c-sun);background:linear-gradient(var(--t-sun),var(--card) 70%)}
+.vs div:last-child{border-top-color:var(--c-violet);background:linear-gradient(var(--t-violet),var(--card) 70%)}
+.sites a,.airs a{border-inline-start:4px solid var(--line)}
+.sites a:nth-child(6n+1),.airs a:nth-child(6n+1){border-inline-start-color:var(--c-coral)}
+.sites a:nth-child(6n+2),.airs a:nth-child(6n+2){border-inline-start-color:var(--c-sun)}
+.sites a:nth-child(6n+3),.airs a:nth-child(6n+3){border-inline-start-color:var(--c-teal)}
+.sites a:nth-child(6n+4),.airs a:nth-child(6n+4){border-inline-start-color:var(--c-violet)}
+.sites a:nth-child(6n+5),.airs a:nth-child(6n+5){border-inline-start-color:var(--c-pink)}
+.sites a:nth-child(6n),.airs a:nth-child(6n){border-inline-start-color:var(--c-blue)}
+@media(prefers-reduced-motion:no-preference){.best a,.sites a,.airs a,.offer{transition:transform .15s,box-shadow .15s,border-color .15s}.best a:hover,.sites a:hover,.airs a:hover,.offer:hover{transform:translateY(-2px);box-shadow:0 10px 22px #3416a31f}}
+.tag.lc{background:var(--t-sun);color:light-dark(#8a4b00,#ffcf7a)}
+.tag.h{background:var(--c-teal)}
+.chips button[aria-pressed=true]{background:linear-gradient(135deg,var(--c-violet),var(--c-blue));border-color:transparent}
+#hol button[aria-pressed=true]{background:var(--hc)}
+/* tips */
+.tips div{border-top:0;background:var(--card);border-radius:16px;padding:16px;box-shadow:0 4px 14px #0000000d}
+.tips div:nth-child(1){background:linear-gradient(160deg,var(--t-coral),var(--card) 80%)}
+.tips div:nth-child(2){background:linear-gradient(160deg,var(--t-sun),var(--card) 80%)}
+.tips div:nth-child(3){background:linear-gradient(160deg,var(--t-teal),var(--card) 80%)}
+.tips div:nth-child(4){background:linear-gradient(160deg,var(--t-violet),var(--card) 80%)}
+.tips div:nth-child(5){background:linear-gradient(160deg,var(--t-pink),var(--card) 80%)}
+.tips b::before{margin-inline-end:6px}
+.tips div:nth-child(1) b::before{content:"🎒"}.tips div:nth-child(2) b::before{content:"📅"}.tips div:nth-child(3) b::before{content:"🗺️"}.tips div:nth-child(4) b::before{content:"🔔"}.tips div:nth-child(5) b::before{content:"✈️"}
+footer{border-top:0;position:relative}
+footer::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c-coral),var(--c-sun),var(--c-teal),var(--c-violet),var(--c-pink))}
+.codes b{background:linear-gradient(135deg,var(--c-violet),var(--c-blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.codes div:last-child b{background:linear-gradient(135deg,var(--c-coral),var(--c-pink));-webkit-background-clip:text;background-clip:text}
+.nights b{color:var(--c-violet)}
+.tear::before,.tear::after{background:var(--bg)}
+@media(forced-colors:active){.hi,.codes b{color:CanvasText;background:none}}
+
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips[hidden]{display:none}
 .chips button{font:600 14px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
@@ -183,8 +293,11 @@ details .row{margin-top:8px}
 </head>
 <body>
 <header>
+ <svg class="cloud" viewBox="0 0 200 60" style="width:170px;right:3%;top:24px" aria-hidden="true"><path d="M30 50h140a22 22 0 0 0-6-43 30 30 0 0 0-56-4A24 24 0 0 0 66 20a18 18 0 0 0-36 30z"/></svg>
+ <svg class="cloud" viewBox="0 0 200 60" style="width:120px;right:17%;top:96px;opacity:.16" aria-hidden="true"><path d="M30 50h140a22 22 0 0 0-6-43 30 30 0 0 0-56-4A24 24 0 0 0 66 20a18 18 0 0 0-36 30z"/></svg>
  <div class="wrap">
-  <h1>Find the best flight for your trip</h1>
+  <div class="kick"><span>🎄 Christmas</span><span>🐣 Easter</span><span>☀️ Summer</span><span>❄️ Winter break</span></div>
+  <h1>Find the <span class="hi">best flight</span> for your family holiday</h1>
   <p>Answer five quick questions. We compare prices from airlines and booking sites, then tell you which one to book.</p>
   <div class="grid">
    <form id="f" class="wiz" novalidate>
@@ -278,8 +391,9 @@ details .row{margin-top:8px}
 </header>
 <main class="wrap">
  <section id="results" style="margin-top:0">
-  <h2 id="resH">Your best options</h2>
+  <h2><span class="ico" aria-hidden="true" style="--ib:var(--t-sun)">🏆</span><span id="resH">Your best options</span></h2>
   <p class="sub" id="resSub"></p>
+  <div id="hcmp" class="hcmp" aria-live="polite"></div>
   <div id="rec" aria-live="polite"></div>
   <div class="chips" id="fF" role="group" aria-label="Filter fares" hidden>
    <button type="button" data-f="" aria-pressed="true">All airlines</button>
@@ -289,11 +403,11 @@ details .row{margin-top:8px}
   <div id="offers" class="offers"></div>
   <p class="note" id="resNote"></p>
  </section>
- <h2 id="bestH" style="margin-top:36px">Compare on other sites</h2>
+ <h2 style="margin-top:36px"><span class="ico" aria-hidden="true" style="--ib:var(--t-blue)">🔎</span><span id="bestH">Compare on other sites</span></h2>
  <p class="sub">Each one opens with your trip filled in, so you can double-check the price before you book.</p>
  <div class="best" id="best"></div>
  <section id="value" style="margin-top:28px">
-  <h2 style="font-size:28px">Low-cost or full-service: which is better value?</h2>
+  <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-teal)">⚖️</span>Low-cost or full-service: which is better value?</h2>
   <p class="sub">A low-cost ticket often looks cheaper, but bags, seats and meals are extra. Enter the two fares you found and see the real total for your group.</p>
   <div class="calc">
    <form class="cin" id="calc" onsubmit="return false">
@@ -322,21 +436,21 @@ details .row{margin-top:8px}
   </div>
  </section>
  <section id="lcc" style="margin-top:28px">
-  <h2 style="font-size:28px">Low-cost airlines for this route</h2>
+  <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-coral)">🏷️</span>Low-cost airlines for this route</h2>
   <p class="sub" id="lccSub"></p>
   <div class="airs" id="lccList"></div>
  </section>
- <h2 style="margin-top:40px">Destination airports</h2>
+ <h2 style="margin-top:40px"><span class="ico" aria-hidden="true" style="--ib:var(--t-pink)">📍</span>Destination airports</h2>
  <p class="sub" id="listSub"></p>
  <div class="tools"><label>Filter by city, airport or country<input id="q" placeholder="e.g. Paris, LHR, Japan"></label><label style="flex:0 1 200px">Sort by<select id="sort"><option value="dist">Shortest flight</option><option value="far">Longest flight</option><option value="az">Name A–Z</option></select></label></div>
  <div class="list" id="list"></div>
  <section id="compare">
-  <h2 id="cmpH">Compare on every travel site</h2>
+  <h2><span class="ico" aria-hidden="true" style="--ib:var(--t-violet)">🌐</span><span id="cmpH">Compare on every travel site</span></h2>
   <p class="sub" id="cmpSub"></p>
   <div id="sites"></div>
  </section>
  <section id="airlines">
-  <h2>Airlines</h2>
+  <h2><span class="ico" aria-hidden="true" style="--ib:var(--t-blue)">✈️</span>Airlines</h2>
   <p class="sub" id="airSub">Airlines based in your departure country and your destination are listed first. Booking direct with the airline is often the same price, with easier changes.</p>
   <div class="tools"><label>Search airlines<input id="aq" placeholder="e.g. Emirates, India, low-cost"></label></div>
   <div class="chips" id="al" role="group" aria-label="Alliance filter"></div>
@@ -699,9 +813,7 @@ const fetchOffers=async(force)=>{
  const{o,sel,reg}=fareCtx();
  try{
   if(PRICE_API){
-   const q=new URLSearchParams({origin:cityOf(o.c),d1:st.d1,cur:st.cur.toLowerCase()});
-   if(rt())q.set('d2',st.d2);
-   if(sel)q.set('dest',cityOf(sel.c));else q.set('dests',[...new Set(dests().filter(a=>a.c!==o.c).map(a=>cityOf(a.c)))].join(','));
+   const q=feedQuery(st.d1,rt()?st.d2:'');
    const r=await fetch(PRICE_API+'/prices?'+q,{signal:fAbort.signal});if(!r.ok)throw new Error('http '+r.status);
    const j=await r.json();if(routeKey()!==key)return;
    offers=(j.offers||[]).map(f=>({airline:String(f.airlineName||f.airline||''),lowCost:f.lowCost===true?true:f.lowCost===false?false:null,price:+f.price,stops:Number.isFinite(+f.stops)?+f.stops:null,durMin:+f.durMin||null,dep:String(f.dep||''),ret:String(f.ret||''),dest:nameFor(String(f.dest||'')),code:String(f.dest||''),link:String(f.link||''),via:'Aviasales',bag:null}));
@@ -725,6 +837,35 @@ const resetOffers=()=>{if(routeKey()===fKey&&offers){renderOffers();return}clear
 $('fF').onclick=e=>{const b=e.target.closest('button');if(!b)return;fFilt=b.dataset.f;for(const x of $('fF').children)x.setAttribute('aria-pressed',x===b);renderOffers()};
 $('cur').onchange=e=>{st.cur=e.target.value;for(const k of['fB','fS','fM'])edited.delete(k);render()};
 (async()=>{try{const c=window.claude;if(!c?.use)return;const sm=await c.use('sample');if(!sm)return;const lim=await sm.limits?.();if(!lim?.webSearch)return;sampleFn=sm;canSearch=true;if(!offers)renderFallback('')}catch(e){}})();
+
+// ---- Cheapest fare for each school holiday, side by side
+const HICO={xmas:'🎄',easter:'🐣',summer:'☀️',winter:'❄️'};
+const hCache=new Map();let hKey='';
+const feedQuery=(d1,d2)=>{const{o,sel}=fareCtx(),q=new URLSearchParams({origin:cityOf(o.c),d1,cur:st.cur.toLowerCase()});if(d2)q.set('d2',d2);
+ if(sel)q.set('dest',cityOf(sel.c));else q.set('dests',[...new Set(dests().filter(a=>a.c!==o.c).map(a=>cityOf(a.c)))].join(','));return q};
+const cheapestOf=j=>{const l=(j.offers||[]).filter(f=>+f.price>0).map(f=>({price:+f.price,airline:String(f.airlineName||f.airline||''),lowCost:f.lowCost===true,stops:+f.stops,dest:String(f.dest||'')})).map(f=>({...f,est:f.price+(f.lowCost?(+st.wb||0)*(+$('fB').value||0)*2:0)}));return l.sort((a,b)=>a.est-b.est)[0]||null};
+const renderHcmp=()=>{
+ const H=holidays(),m=v=>fmtMoney(v,st.cur),ppl=nA()+nC();
+ const rows=H.map(([k,n,[a,b]])=>({k,n,a,b,r:hCache.get(routeKeyFor(k,a,b))}));
+ const priced=rows.filter(x=>x.r&&x.r.f),low=priced.length?Math.min(...priced.map(x=>x.r.f.est)):null;
+ $('hcmp').innerHTML='<h3 class="hcmph">'+(PRICE_API?'Cheapest fare for each school holiday':'Pick a school holiday')+'</h3>'+rows.map(x=>{
+  const on=st.hol===x.k&&st.d1===ymd(x.a),f=x.r?.f;
+  let body;
+  if(!PRICE_API)body='<span class="hs">Tap to compare prices for these dates</span>';
+  else if(!x.r)body='<span class="hs"><span class="spin"></span>Checking prices…</span>';
+  else if(!f)body='<span class="hs">No recent prices yet: tap to search</span>';
+  else body='<span class="hp">'+m(f.est)+' <small>per adult</small></span><span class="hs">≈ '+m(f.est*ppl)+' for '+ppl+' · '+esc(f.airline)+(f.stops===0?' · nonstop':'')+(st.mode==='cont'&&f.dest?' · to '+esc(nameFor(f.dest)):'')+'</span>';
+  return '<button type="button" class="hcard" data-h="'+x.k+'" aria-pressed="'+on+'">'+(f&&f.est===low&&priced.length>1?'<span class="hbest">Cheapest</span>':'')+'<span class="hn">'+HICO[x.k]+' '+x.n+'</span><span class="hd">'+nice(x.a)+' – '+nice(x.b)+'</span>'+body+'</button>'}).join('');
+};
+const routeKeyFor=(k,a,b)=>[k,st.oa,st.mode,st.dc,st.da,ymd(a),ymd(b),st.cur,st.wb].join('|');
+const loadHcmp=async()=>{
+ renderHcmp();if(!PRICE_API)return;
+ const key=[st.oa,st.mode,st.dc,st.da,st.cur,st.wb].join('|');if(key===hKey)return;hKey=key;
+ await Promise.all(holidays().map(async([k,,[a,b]])=>{const rk=routeKeyFor(k,a,b);if(hCache.has(rk))return;
+  try{const r=await fetch(PRICE_API+'/prices?'+feedQuery(ymd(a),ymd(b)));const j=r.ok?await r.json():{};hCache.set(rk,{f:cheapestOf(j)})}catch(e){hCache.set(rk,{f:null})}
+  if(hKey===key)renderHcmp()}));
+};
+$('hcmp').onclick=e=>{const b=e.target.closest('.hcard');if(!b)return;const h=holidays().find(x=>x[0]===b.dataset.h);st.hol=h[0];st.d1=ymd(h[2][0]);st.d2=ymd(h[2][1]);st.trip='rt';render();fetchOffers()};
 
 // ---- Wizard
 let step=1;const NSTEP=5;
@@ -826,7 +967,7 @@ const render=()=>{
  renderSites(o,sel||all[0]);
  renderAir(o);
  renderLcc(o);
- resetOffers();
+ resetOffers();loadHcmp();
  renderHol();syncPrio();$('wb').value=st.wb;if(!edited.has('cB')){$('cB').value=st.wb;calc()}
 };
 $('list').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;st.da=b.dataset.c;fillDA();render();$('compare').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
