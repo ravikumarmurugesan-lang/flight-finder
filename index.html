@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flight finder</title>
 <meta name="claude:search" content="A flight search planner: pick a departure country and airport, then a destination country or a whole continent, with dates, passengers and cabin. It lists every matching destination airport by distance and estimated flight time, with one-click links to live fares on Google Flights, Skyscanner, Kayak, Kiwi and about fifty other booking sites, a Find fares button that has Claude search the web for current prices including low-cost airlines, a list of budget airlines for the route, one-tap school holiday dates for Christmas, Easter, summer and winter breaks, and a searchable directory of major airlines by country and alliance. Styled like a bright sky-blue airline booking panel with a route arc.">
+<script src="affiliates.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -66,6 +67,8 @@ h2{font-size:32px;margin-bottom:6px}
 .tips b{display:block;font:700 20px "Barlow Condensed",sans-serif}
 .note{color:var(--mut);font-size:14px;margin-top:28px}
 .empty{color:var(--mut);padding:20px;text-align:center}
+footer{border-top:1.5px solid var(--line);margin-top:36px;padding:20px 0 8px;font-size:14px;color:var(--mut);display:grid;gap:8px}
+footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a{color:var(--ink)}
 section{margin-top:44px}
 .fares{background:var(--card);border:2px solid var(--sky);border-radius:16px;padding:18px;display:grid;gap:12px}
 .fhead{display:flex;gap:16px;justify-content:space-between;align-items:end;flex-wrap:wrap}
@@ -196,7 +199,9 @@ section{margin-top:44px}
   <div><b>Set a price alert</b>Google Flights and Kayak can track a route and email you when the fare drops.</div>
   <div><b>Book with the airline</b>Once you find the fare, check the airline's own site — changes and refunds are easier there.</div>
  </div>
+ <p class="note" id="affNote" hidden>Some links on this page are affiliate links: if you book through them, this site may earn a small commission at no extra cost to you. It never changes the order of results. <a href="affiliate-disclosure.html">How this works</a>.</p>
  <p class="note">Fares are not stored in this page: each link opens a live search on that site with your route, dates, passengers and cabin filled in. Distance and flight time are great-circle estimates for a nonstop flight.</p>
+ <footer><nav><a href="privacy.html">Privacy policy</a><a href="affiliate-disclosure.html">Affiliate disclosure</a><a href="https://github.com/ravikumarmurugesan-lang/flight-finder">Source on GitHub</a></nav><div>Prices and schedules belong to the airlines and booking sites. Always confirm the fare before you pay.</div></footer>
 </main>
 <script>
 {
@@ -579,7 +584,16 @@ for(const k of['trip','d1','d2','pax','ch','inf','cab','sort'])$(k).onchange=e=>
 $('q').oninput=render;
 $('f').onsubmit=e=>{e.preventDefault();render();$('bestH').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
 
+// ---- Affiliate tagging (settings in affiliates.js)
+const AFF=window.AFFILIATES||{};
+const affFor=h=>{for(const k in AFF)if(h===k||h.endsWith('.'+k))return AFF[k];return null};
+const affUrl=u=>{try{const x=new URL(u),a=affFor(x.hostname);if(!a)return null;if(typeof a.wrap==='string'&&a.wrap.includes('{url}'))return a.wrap.replace('{url}',encodeURIComponent(u));let ch=false;for(const[k,v]of Object.entries(a.params||{}))if(v){x.searchParams.set(k,v);ch=true}return ch?x.href:null}catch(e){return null}};
+const affOn=Object.values(AFF).some(a=>(typeof a.wrap==='string'&&a.wrap.includes('{url}'))||Object.values(a.params||{}).some(Boolean));
+const tagLinks=()=>{for(const a of document.querySelectorAll('a[target=_blank]:not([data-aff])')){a.dataset.aff='1';const n=affUrl(a.href);if(n){a.href=n;a.rel='sponsored noopener'}}};
+if(affOn){$('affNote').hidden=false;const tagObs=new MutationObserver(tagLinks);tagObs.observe(document.body,{childList:true,subtree:true})}
+
 fillOA();fillDC();render();
+if(affOn)tagLinks();
 }
 </script>
 </body>
