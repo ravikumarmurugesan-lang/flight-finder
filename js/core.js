@@ -465,6 +465,45 @@ const LINKS = {
 const kayakLike = host => (r, t) => LINKS.kayak(r, t, host);
 const expLike = host => (r, t) => LINKS.expedia(r, t, host);
 // name, note, builder | null, homepage
+// Low-cost airlines: direct searches on the airline's own website. Several low-cost airlines sell
+// mainly on their own sites, so comparison sites can miss their fares; we never show a price for them
+// (they don't share fares with us), only a link. Prefilled where the airline's search URL is known.
+const LCC_SEARCH = {
+  'ryanair.com'(r, t) {
+    const p = t.party, n = partyCounts(p), teens = p.kids.filter(k => k.age >= 12 && k.age < 16).length;
+    return { url: `https://www.ryanair.com/gb/en/trip/flights/select?adults=${n.adults - teens}&teens=${teens}&children=${n.children}&infants=${n.lapInfants + n.seatInfants}&dateOut=${t.d1}&dateIn=${t.rt ? t.d2 : ''}&isConnectedFlight=false&isReturn=${t.rt}&discount=0&originIata=${r.from.c}&destinationIata=${r.to.c}`, reenter: [] };
+  },
+  'easyjet.com'(r, t) {
+    const p = t.party, kids = p.kids.filter(k => k.age >= 2 && k.age < 16).length, inf = p.kids.filter(k => k.age < 2).length;
+    return { url: `https://www.easyjet.com/deeplink?lang=EN&dep=${r.from.c}&dest=${r.to.c}&dd=${t.d1}${t.rt ? '&rd=' + t.d2 : ''}&apax=${p.adults + p.kids.filter(k => k.age >= 16).length}&cpax=${kids}&ipax=${inf}`, reenter: [] };
+  },
+  'wizzair.com'(r, t) {
+    const p = t.party, kids = p.kids.filter(k => k.age >= 2 && k.age < 15).length, inf = p.kids.filter(k => k.age < 2).length;
+    return { url: `https://wizzair.com/en-gb/booking/select-flight/${r.from.c}/${r.to.c}/${t.d1}/${t.rt ? t.d2 : 'null'}/${p.adults + p.kids.filter(k => k.age >= 15).length}/${kids}/${inf}/null`, reenter: [] };
+  },
+  'southwest.com'(r, t) {
+    return { url: `https://www.southwest.com/air/booking/select.html?originationAirportCode=${r.from.c}&destinationAirportCode=${r.to.c}&departureDate=${t.d1}${t.rt ? '&returnDate=' + t.d2 : ''}&tripType=${t.rt ? 'roundtrip' : 'oneway'}&adultPassengersCount=${t.party.adults}`, reenter: t.party.kids.length ? ['children'] : [] };
+  }
+};
+function lccLink(site, r, t) {
+  const f = LCC_SEARCH[site];
+  return f ? { ...f(r, t), filled: true } : { url: `https://www.${site}/`, filled: false, reenter: ['route', 'dates', 'travellers'] };
+}
+// Which low-cost airlines to suggest for a route. air: the airline directory; seen: airline names in
+// recent fares for this route. Seen first, then airlines based at either end, then others in the regions.
+function lowCostFor(air, from, to, seen) {
+  const lc = air.filter(a => a.al === 'L'), norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const seenN = (seen || []).map(norm).filter(Boolean);
+  const isSeen = a => seenN.some(x => x === norm(a.n) || x.startsWith(norm(a.n)) || norm(a.n).startsWith(x));
+  const out = [], add = (a, why) => { if (!out.some(x => x.a === a)) out.push({ a, why }); };
+  for (const a of lc) if (isSeen(a)) add(a, 'seen');
+  for (const a of lc) if (a.iso === from.iso || a.iso === to.iso) add(a, 'based');
+  // Airlines with large networks across their region are worth checking from anywhere in it.
+  const WIDE = ['Ryanair', 'easyJet', 'Wizz Air', 'Eurowings', 'Pegasus', 'flydubai', 'Air Arabia', 'IndiGo', 'AirAsia', 'Scoot', 'Jetstar', 'Southwest', 'Spirit', 'Frontier', 'Volaris', 'JetSMART'];
+  for (const a of lc) if (WIDE.includes(a.n) && (a.ct === from.cont || a.ct === to.cont)) add(a, 'wide');
+  for (const a of lc) if (a.ct === from.cont || a.ct === to.cont) add(a, 'region');
+  return out;
+}
 const SITES = [
   ['Search engines that compare many sellers', [
     ['Google Flights', 'Many airlines, price graph', LINKS.google],
@@ -581,7 +620,7 @@ const core = {
   validateParty, seatsOf, peopleOf, partyText, partyCounts,
   comparable, rankOffers, itinKey, groupOffers,
   km, estMinutes, fmtDur, nearbyAirports, originCodes,
-  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, groupVisa, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
+  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, groupVisa, lccLink, lowCostFor, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
   LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull, dateFit
 };
 if (typeof module === 'object' && module.exports) module.exports = core; else root.FFCORE = core;

@@ -243,3 +243,21 @@ test('a group with several nationalities is checked against its hardest passport
   assert.equal(sc[0].visa.level, 'hard');
   assert.ok(sc[0].issues.includes('Visa needed before you travel for one of your passports'));
 });
+
+test('low-cost airlines: route seen first, then home and destination bases, links prefilled where known', () => {
+  const man = data.byCode.MAN, agp = data.byCode.AGP;
+  const l = core.lowCostFor(data.AIR, man, agp, ['Ryanair']);
+  assert.equal(l[0].a.n, 'Ryanair'); assert.equal(l[0].why, 'seen');
+  assert.ok(l.some(x => x.a.n === 'easyJet' && x.why === 'based'));
+  assert.ok(l.some(x => x.a.n === 'Vueling' && x.why === 'based'));
+  assert.ok(l.some(x => x.a.n === 'Wizz Air' && x.why === 'wide'));
+  assert.ok(l.some(x => x.a.n === 'Transavia' && x.why === 'region'));
+  assert.ok(!l.some(x => x.a.n === 'Southwest'));
+  const r = { from: { c: 'MAN', city: 'Manchester' }, to: { c: 'AGP', city: 'Malaga' } };
+  const t = { d1: '2027-02-10', d2: '2027-02-17', rt: true, cab: 'economy', party: { adults: 2, kids: [{ age: 13 }, { age: 5 }, { age: 1, seat: false }] } };
+  const fr = core.lccLink('ryanair.com', r, t);
+  assert.ok(fr.filled && fr.url.includes('originIata=MAN') && fr.url.includes('dateIn=2027-02-17') && fr.url.includes('teens=1') && fr.url.includes('children=1') && fr.url.includes('infants=1'));
+  assert.ok(core.lccLink('wizzair.com', r, { ...t, rt: false }).url.includes('/MAN/AGP/2027-02-10/null/'));
+  const home = core.lccLink('jet2.com', r, t);
+  assert.equal(home.filled, false); assert.equal(home.url, 'https://www.jet2.com/');
+});

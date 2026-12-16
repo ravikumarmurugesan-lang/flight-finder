@@ -274,7 +274,7 @@ function sortList(list, by) {
 }
 function compromise(c) {
   if (c.issues.length) return c.issues[0];
-  if (!c.price) return 'Price not checked yet';
+  if (!c.price) return disc.state === 'ok' ? 'No saved fare near your dates: check the live price' : 'Price not checked yet';
   if (c.price.stops > 0) return c.price.stops + ' stop' + (c.price.stops > 1 ? 's' : '') + ' on the checked fare';
   const b = budgetOf(c); if (b.state === 'maybe-over') return b.text;
   if (c.time > 300) return 'Long travel day with children';
@@ -294,7 +294,8 @@ function priceBlock(c, big) {
       ${b.state !== 'none' ? `<small class="bud b-${b.state}">${esc(b.text)}</small>` : ''}</div>`;
   }
   const b = budgetOf(c);
-  return `<div class="pb${big ? ' big' : ''}"><span class="qs na">${disc.state === 'loading' ? 'Checking…' : 'Price not checked'}</span><a class="btn swap" href="${esc(K.LINKS.google(routeTo(c.a), tripObj()).url)}" target="_blank" rel="noopener">Check current price ↗</a>${b.state === 'unverifiable' ? `<small class="bud b-unverifiable">${esc(b.text)}</small>` : ''}</div>`;
+  const gk = offKeyFor(c.a.c), na = disc.state === 'loading' || gapBusy.has(gk) ? 'Checking…' : disc.state === 'error' ? 'Prices unavailable right now' : disc.state === 'ok' ? 'No saved fare near your dates' : 'Price not checked';
+  return `<div class="pb${big ? ' big' : ''}"><span class="qs na">${na}</span><a class="btn swap" href="${esc(K.LINKS.google(routeTo(c.a), tripObj()).url)}" target="_blank" rel="noopener">Check current price ↗</a>${b.state === 'unverifiable' ? `<small class="bud b-unverifiable">${esc(b.text)}</small>` : ''}</div>`;
 }
 const journeyText = c => c.actualTime
   ? `${c.stops === 0 ? 'Nonstop' : c.stops != null ? c.stops + ' stop' + (c.stops > 1 ? 's' : '') : ''} · ${K.fmtDur(c.time)} (checked fare)`
@@ -456,6 +457,40 @@ async function loadOffers(force) {
     renderOffers();
   }
 }
+// Low-cost airlines to check directly (links only: they don't share fares with us, and we don't scrape).
+function renderLcc(a, r, t) {
+  const o = origin(), seen = (offState.offers || []).filter(x => x.lowCost).map(x => x.airline);
+  const list = K.lowCostFor(AIR, o, a, seen);
+  if (!list.length) { $('lcc').innerHTML = ''; return; }
+  const item = ({ a: al, why }) => { const l = K.lccLink(al.w, r, t);
+    return `<a href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(al.n)} ↗</b><small>${esc(al.cn)}${why === 'seen' ? ' · <span class="tag lc">in recent fares for this route</span>' : ''}</small><small class="${l.filled ? 'fill' : ''}">${l.filled ? 'Opens with your route and dates' + (l.reenter.length ? '; re-enter ' + esc(l.reenter.join(', ')) : '') : 'Opens the airline’s homepage: enter your trip there'}</small></a>`; };
+  const top = list.filter(x => x.why !== 'region'), more = list.filter(x => x.why === 'region');
+  const ends = [...new Set([o.country, a.country])].join(' or ');
+  $('lcc').innerHTML = `<h3>Low-cost airlines: check them directly</h3>
+    <p class="hint">Some low-cost airlines sell mainly on their own websites, so comparison sites can miss their fares. They don't share prices with us, so we link to each airline's own search instead of showing a price. Not every airline flies ${esc(o.city)} to ${esc(a.city)}: their search shows if they do.</p>
+    ${top.length ? `<div class="grp">${seen.length ? 'In recent fares for this route, ' : ''}based in ${esc(ends)}, or with large networks in ${esc([...new Set([CONT[o.cont], CONT[a.cont]])].join(' and '))}</div><div class="airs">${top.map(item).join('')}</div>` : ''}
+    ${more.length ? `<details${top.length ? '' : ' open'}><summary>More low-cost airlines in ${esc([...new Set([CONT[o.cont], CONT[a.cont]])].join(' and '))} (${more.length})</summary><div class="airs">${more.map(item).join('')}</div></details>` : ''}`;
+}
+// Fill gaps: the broad search keeps one fare per destination and can miss some. For the places a
+// visitor sees first that still have no fare, ask the route-by-route search (a few at a time).
+const gapTried = new Set(), gapBusy = new Set(); let gapTimer = 0;
+function fillGaps(codes) {
+  if (offerProvider() !== 'feed' || disc.state !== 'ok') return;
+  const todo = codes.filter(c => { const k = offKeyFor(c); return !gapTried.has(k) && !cachedFor(c) && !disc.cheapest.some(x => x.destAirport === c); }).slice(0, 8);
+  if (!todo.length) return;
+  for (const c of todo) { const k = offKeyFor(c); gapTried.add(k); gapBusy.add(k); }
+  const run = async c => {
+    const k = offKeyFor(c);
+    try {
+      const r = await fetch(PRICE_API + '/prices?' + feedQ({ dest: c }));
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && (j.offers || []).length && offKeyFor(c) === k) offCache.set(k, { at: Date.now(), offers: j.offers.map(f => ({ ...K.normalizeFeedOffer(f, st.cur), approx: !!j.approx })), checkedAt: j.checkedAt || new Date().toISOString() });
+    } catch (e) {}
+    gapBusy.delete(k);
+  };
+  (async () => { const q = [...todo]; await Promise.all([0, 1].map(async () => { while (q.length) await run(q.shift()); })); renderResults(); })();
+  renderResults();
+}
 // Fetch soon after the destination or dates change (debounced so typing doesn't start many searches)
 const queueOffers = () => { clearTimeout(offTimer); offTimer = setTimeout(() => loadOffers(), 500); };
 async function webOffers(sources, signal) {
@@ -476,6 +511,7 @@ const extrasCell = (x, req) => !req ? '<small>Not requested</small>' : x.include
 function renderOffers() {
   if (!offDest) return;
   const a = byCode[offDest], r = routeTo(a), t = tripObj(), p = offerProvider();
+  renderLcc(a, r, t);
   $('offH').textContent = `Flight offers: ${origin().city} → ${a.city}`;
   $('offPlan').dataset.plan = a.c; $('offPlan').textContent = `Plan the days in ${a.city}`;
   renderEntry(a);
@@ -588,7 +624,8 @@ function calc() {
 // ---------------- Main render ----------------
 function renderResults() {
   const list = scored();
-  renderDState(); renderShortlist(list); renderTrend(); renderCards(list); renderCompare(list); renderWorld();
+  renderDState(); renderShortlist(list); renderTrend(); renderCards(list); renderCompare(list); renderWorld(); renderWarm();
+  clearTimeout(gapTimer); if (disc.state === 'ok') { const vis = [...K.pickShortlist(list, prefs()).map(p => p.c.a.c), ...sortList(list, st.sort).slice(0, 6).map(c => c.a.c)]; gapTimer = setTimeout(() => fillGaps([...new Set(vis)]), 300); }
   if (offDest) renderOffers();
   $('lede').textContent = provider() === 'feed' || provider() === 'demo' ? 'Discover destinations, see recent indicative fares, and open flight searches with your trip details.' : 'Discover destinations and open flight searches with your trip details.';
   $('footNote').textContent = 'Flight times marked “estimate” are worked out from distance for a nonstop flight; they are not schedules. ' + (provider() === 'feed' ? 'Indicative fares are cached prices for one adult from Aviasales searches and can change at any time.' : 'No prices are stored in this page: each search link opens a live search on that site.');
@@ -800,6 +837,30 @@ function renderFromNote() {
   if (!f || f.c !== st.oa || !byCode[f.c]) { n.hidden = true; return; }
   n.hidden = false;
   n.textContent = f.by === 'location' ? `We picked ${byCode[f.c].city}, the nearest airport we list to ${f.city || 'your approximate location'}. Change it any time.` : `We picked ${byCode[f.c].city} from your browser's language settings. Change it any time.`;
+}
+
+// ---------------- Warm right now ----------------
+// Places with a typical daily high of 23°C or more in the travel month, outside their rainy season,
+// shortest flight first. Temperatures are long-term averages (see CLIM in data.js), not forecasts.
+function renderWarm() {
+  const S = $('warmS'); if (!S) return;
+  const mon = travelMonth(), o = origin(), home = new Set(K.originCodes(st));
+  const list = ALL.filter(a => a.c !== 'HHN' && /[bp]/.test(a.tags || '') && !home.has(a.c) && a.iso !== o.iso && CLIM[a.c] && CLIM[a.c].hi[mon - 1] >= 23 && !CLIM[a.c].wet.includes(mon))
+    .map(a => ({ a, hi: CLIM[a.c].hi[mon - 1], km: K.km(o, a) })).filter(x => x.km >= 300)
+    .sort((x, y) => x.km - y.km);
+  const seen = new Set(), pick = [];
+  for (const x of list) { const k = x.a.city.replace(/ .*/, '') + x.a.iso; if (seen.has(k)) continue; seen.add(k); pick.push(x); if (pick.length >= 14) break; }
+  if (!pick.length) { S.hidden = true; return; }
+  S.hidden = false;
+  const now = new Date().getMonth() + 1;
+  $('warmT').textContent = mon === now ? 'Warm right now' : `Warm in ${K.MONTHS[mon - 1]}`;
+  $('warmSub').textContent = `Beach and resort places that are typically 23°C or warmer in ${K.MONTHS[mon - 1]} and outside their rainy season, nearest to ${o.city} first. Long-term averages, not a forecast.`;
+  $('warm').innerHTML = pick.map(({ a, hi, km }) => {
+    const pr = priceFor(a), hot = hi >= 32 ? ' hot' : hi >= 29 ? ' warmer' : '';
+    return `<button type="button" class="wchip${hot}" role="listitem" data-wgo="${a.c}" aria-label="${esc(placeName(a))}, ${esc(a.country)}: typically ${hi}°C. See fares from ${esc(o.city)}">
+      <span class="wt">${hi}°</span><b>${esc(placeName(a))}</b><small>${esc(a.country)}</small>
+      <small class="wf">${pr ? 'from ' + m(pr.perAdultMinor) + ' · indicative' : 'about ' + K.fmtDur(K.estMinutes(km)) + ' flying'}</small>${visaBadge(a)}</button>`;
+  }).join('');
 }
 
 // ---------------- Trending around the world ----------------

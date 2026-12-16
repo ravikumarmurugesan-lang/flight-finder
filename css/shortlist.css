@@ -179,3 +179,24 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
 @media (max-width:860px){.wbody{grid-template-columns:1fr}.wlist{grid-template-columns:1fr 1fr}.world{padding:18px 14px}}
 @media (prefers-reduced-motion:reduce){.warc{animation:none;stroke-dashoffset:0}.wpulse{animation:none;opacity:0}.reveal{opacity:1;transform:none;transition:none}}
 @media (max-width:560px){.wbtn{grid-template-columns:22px 1fr}.wbar{display:none}.wdet h3{font-size:26px}}
+
+/* Low-cost airlines panel */
+.lcc{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.lcc h3{margin:0 0 4px}
+.lcc details{margin-top:10px}.lcc summary{cursor:pointer;font-weight:600;padding:6px 0}
+.lcc .airs a small.fill{color:light-dark(#0b7a43,#5fd39a)}
+
+/* Warm right now */
+.warm h2{margin-bottom:2px}
+.wstrip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,1fr);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 14px;scrollbar-width:thin}
+.wchip{all:unset;box-sizing:border-box;scroll-snap-align:start;cursor:pointer;border-radius:18px;padding:14px 14px 12px;min-height:150px;display:flex;flex-direction:column;gap:2px;color:#3b1d00;
+ background:linear-gradient(160deg,#ffe8a3 0%,#ffc46b 55%,#ff9f5a 100%);box-shadow:0 8px 22px #ff9f5a40;transition:transform .2s,box-shadow .2s;position:relative;overflow:hidden}
+.wchip.warmer{background:linear-gradient(160deg,#ffd98a 0%,#ffa94d 55%,#ff7a45 100%)}
+.wchip.hot{background:linear-gradient(160deg,#ffc27a 0%,#ff8a4c 55%,#f0533a 100%);color:#2b0d00}
+.wchip:hover{transform:translateY(-3px);box-shadow:0 14px 28px #ff7a4555}
+.wchip:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.wchip::after{content:"";position:absolute;right:-26px;top:-26px;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle,#fff9 0%,#fff0 70%)}
+.wt{font:700 40px/1 'Barlow Condensed',sans-serif}
+.wchip b{font-size:17px;line-height:1.15}.wchip small{opacity:.85}.wchip .wf{margin-top:auto;font-weight:600;opacity:1}
+.wchip .visa{margin:4px 0 0;font-size:11px;color-scheme:light}.wchip .visa span{background:#fff9;border-color:transparent;padding:0 7px}.wchip .visa small{display:none}
+@media (prefers-reduced-motion:reduce){.wchip{transition:none}.wchip:hover{transform:none}}

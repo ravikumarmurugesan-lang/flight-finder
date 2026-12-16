@@ -60,6 +60,12 @@ This writes `visa/<PASSPORT>.json` for every passport and `visa/index.json`. Des
 
 The homepage map comes from the price helper's `/trending` endpoint: the most-searched routes on Aviasales from 8 hubs (London, New York, Paris, Frankfurt, Dubai, Delhi, Singapore, Sydney) this month and next, domestic routes left out, ranked by combined popularity and limited to destinations the site knows. It is cached for 6 hours and shows no prices (they would be from other cities). The land outline in `img/world.svg` is Natural Earth 110m (public domain) via the `world-atlas` package, drawn with `d3-geo` in an equirectangular projection (latitude 80° to −60°, 1000 × 389).
 
+## Warm right now and low-cost airlines
+
+- **Warm right now** lists beach and resort places with a typical daily high of 23°C or more in the travel month (from `CLIM` in `js/data.js`, long-term averages), outside their rainy season, shortest flight first.
+- **Low-cost airlines** in the offers panel: airlines seen in recent fares for the route, low-cost airlines based at either end, and those with large networks in the region (`K.lowCostFor`). Ryanair, easyJet, Wizz Air and Southwest open with the route, dates and travellers filled in (`K.lccLink`); the rest open their homepage. No prices are shown for them: they don't share fares with us and the site doesn't scrape booking sites.
+- **Missing fares**: discovery merges exact-date fares with every saved fare within 3 days from a month search, and the page asks the route search for the first cards still without a fare. A card with no fare says “No saved fare near your dates” and links to a live search.
+
 ## Dates and currencies
 
 Fares come for your exact dates when Aviasales has them; otherwise only fares within 3 days are shown, each labelled (“leaves 1 day earlier”), and “Search your dates” opens Aviasales with your own dates and travellers. Prices are in the departure country's currency by default (57 currencies); visitors can switch above the results.

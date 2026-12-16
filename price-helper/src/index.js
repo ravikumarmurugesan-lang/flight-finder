@@ -75,7 +75,7 @@ export default {
 };
 
 // Bump when the response format changes, so cached answers in the old format are not served.
-const CACHE_VER = 'v2';
+const CACHE_VER = 'v3';
 
 // A simple per-visitor limit for the paid places endpoint (per Worker instance; best effort).
 const hits = new Map();
@@ -110,10 +110,10 @@ export function parseQuery(p) {
 }
 
 // Rows for the requested origin airports only (an origin city code can include other airports, e.g. FRA/HHN).
-async function rowsFor(env, q, { d1, d2, sorting, dest }) {
+async function rowsFor(env, q, { d1, d2, sorting, dest, wide }) {
   const all = [];
   for (const o of q.origins) {
-    const rows = await search(env, { from: o, dest, d1, d2, cur: q.cur, sorting });
+    const rows = await search(env, { from: o, dest, d1, d2, cur: q.cur, sorting, wide });
     for (const r of rows) {
       const oa = r.origin_airport || r.origin;
       if (q.origins.includes(oa)) all.push(r);
@@ -150,6 +150,21 @@ async function withMonthFallback(env, q, opts) {
   }
   return { rows, approx };
 }
+// Discovery: fares for the exact dates plus every saved fare within NEAR_DAYS from a month search,
+// so a destination is not lost just because its cheapest fare of the month is on other dates.
+async function nearbyFares(env, q) {
+  const exact = await rowsFor(env, q, { sorting: 'price', d1: q.d1, d2: q.d2 });
+  const months = [...new Set([q.d1.slice(0, 7), shiftMonth(q.d1, -NEAR_DAYS), shiftMonth(q.d1, NEAR_DAYS)])];
+  let near = [];
+  for (const m of months) {
+    const mq = { sorting: 'price', d1: m, d2: q.d2 ? q.d2.slice(0, 7) : '' };
+    try { near.push(...await rowsFor(env, q, { ...mq, wide: true }), ...await rowsFor(env, q, mq)); } catch (e) { if (!exact.length && !near.length && m === months[months.length - 1]) throw e; }
+  }
+  near = near.filter(r => shiftOf(r, q) <= NEAR_DAYS);
+  // Closest dates first, then price, so each destination keeps its best-matching fare.
+  const rows = [...exact, ...near].sort((a, b) => shiftOf(a, q) - shiftOf(b, q) || a.price - b.price);
+  return { rows, approx: !exact.length };
+}
 const shiftMonth = (d, n) => { const t = new Date(Date.parse(d) + n * 864e5); return t.toISOString().slice(0, 7); };
 
 async function prices(env, q) {
@@ -161,15 +176,15 @@ async function prices(env, q) {
 
 async function discover(env, q) {
   const names = await airlines();
-  const cheap = await withMonthFallback(env, q, { sorting: 'price' });
+  const cheap = await nearbyFares(env, q);
   let popular = { rows: [], approx: cheap.approx };
   try { popular = await withMonthFallback(env, q, { sorting: 'route' }); } catch (e) { /* popularity is optional */ }
   const best = new Map();
-  for (const r of cheap.rows.sort((a, b) => a.price - b.price)) { const k = r.destination_airport || r.destination; if (!best.has(k)) best.set(k, r); }
+  for (const r of cheap.rows) { const k = r.destination_airport || r.destination; if (!best.has(k)) best.set(k, r); }
   const seen = new Set(), pop = [];
   for (const r of popular.rows) { const k = r.destination_airport || r.destination; if (!seen.has(k)) { seen.add(k); pop.push(r); } }
   return {
-    cheapest: [...best.values()].slice(0, 60).map(r => ({ ...toOffer(r, names, env), shiftDays: shiftOf(r, q) })),
+    cheapest: [...best.values()].slice(0, 160).map(r => ({ ...toOffer(r, names, env), shiftDays: shiftOf(r, q) })),
     popular: pop.slice(0, 12).map((r, i) => ({ rank: i + 1, ...toOffer(r, names, env), shiftDays: shiftOf(r, q) })),
     approx: cheap.approx, nearDays: NEAR_DAYS,
   };
@@ -190,9 +205,11 @@ export function toOffer(r, names, env) {
   };
 }
 
-async function search(env, { from, dest, d1, d2, cur, sorting }) {
-  const q = new URLSearchParams({ origin: from, departure_at: d1, currency: cur, sorting: sorting || 'price', direct: 'false', limit: '300', page: '1', one_way: d2 ? 'false' : 'true' });
-  if (dest) q.set('destination', dest); else q.set('unique', 'true');
+async function search(env, { from, dest, d1, d2, cur, sorting, wide }) {
+  // wide: every fare in the period (up to 1000), not just the cheapest per destination; used for
+  // month searches, where the cheapest fare of the month is often far from the visitor's dates.
+  const q = new URLSearchParams({ origin: from, departure_at: d1, currency: cur, sorting: sorting || 'price', direct: 'false', limit: wide ? '1000' : '300', page: '1', one_way: d2 ? 'false' : 'true' });
+  if (dest) q.set('destination', dest); else if (!wide) q.set('unique', 'true');
   if (d2) q.set('return_at', d2);
   let r;
   try {
