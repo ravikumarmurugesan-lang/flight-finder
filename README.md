@@ -56,6 +56,10 @@ Visa status comes from the [Passport Index dataset](https://github.com/imorte/pa
 
 This writes `visa/<PASSPORT>.json` for every passport and `visa/index.json`. Destinations needing a visa in advance drop in the ranking, and places that refuse entry are left out. The offers panel shows passport-validity notes and links to the official ETA/eVisa sites, government travel advice and the IATA Travel Centre. It is guidance only, not official advice.
 
+## Trending around the world
+
+The homepage map comes from the price helper's `/trending` endpoint: the most-searched routes on Aviasales from 8 hubs (London, New York, Paris, Frankfurt, Dubai, Delhi, Singapore, Sydney) this month and next, domestic routes left out, ranked by combined popularity and limited to destinations the site knows. It is cached for 6 hours and shows no prices (they would be from other cities). The land outline in `img/world.svg` is Natural Earth 110m (public domain) via the `world-atlas` package, drawn with `d3-geo` in an equirectangular projection (latitude 80° to −60°, 1000 × 389).
+
 ## Dates and currencies
 
 Fares come for your exact dates when Aviasales has them; otherwise only fares within 3 days are shown, each labelled (“leaves 1 day earlier”), and “Search your dates” opens Aviasales with your own dates and travellers. Prices are in the departure country's currency by default (57 currencies); visitors can switch above the results.

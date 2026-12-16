@@ -117,3 +117,15 @@ test('where: approximate location from Cloudflare, rounded, only for the site', 
   const r = await worker.fetch(new Request('https://helper.test/where', { headers: { Origin: 'https://evil.example' } }), env, {});
   assert.equal(r.status, 403);
 });
+
+import { rankTrending, HUBS } from '../price-helper/src/trending.js';
+test('trending adds up popularity across hubs, drops domestic routes and unknown places', () => {
+  const r = (dest, airport) => ({ destination: dest, destination_airport: airport || dest });
+  const t = rankTrending({ LON: [r('MAN'), r('BKK'), r('DXB'), r('XXX')], NYC: [r('CUN'), r('BKK')], DXB: [r('BKK'), r('DXB')], PAR: [r('LON', 'LHR')] });
+  assert.equal(t[0].code, 'BKK'); assert.deepEqual(t[0].hubs, ['LON', 'NYC', 'DXB']);
+  assert.ok(!t.some(x => x.code === 'MAN'), 'domestic London to Manchester dropped');
+  assert.ok(t.some(x => x.code === 'LHR'), 'city code LON maps to a known airport');
+  assert.ok(!t.some(x => x.code === 'XXX'));
+  assert.ok(t.find(x => x.code === 'DXB').hubs.length === 1, 'Dubai from Dubai dropped');
+  assert.equal(HUBS.length, 8);
+});

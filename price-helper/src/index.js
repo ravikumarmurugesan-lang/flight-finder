@@ -8,9 +8,11 @@
 // GET /prices?origins=FRA[,HHN]&d1=2027-01-14[&d2=2027-01-21]&cur=eur[&dest=LCA | &dests=LCA,PFO,...]
 // GET /discover?origins=FRA&d1=...&d2=...&cur=eur[&dests=...]   -> cheapest + most popular destinations
 // GET /places?code=LCA[&kids=1]   -> things to do (Google Places), see places.js
+// GET /trending                    -> destinations searched most worldwide now (8 hubs, popularity), cached 6 hours
 // GET /where                       -> the visitor's approximate location from Cloudflare (country, city, coordinates); nothing is stored
 
 import { places } from './places.js';
+import { trending } from './trending.js';
 
 const API = 'https://api.travelpayouts.com/aviasales/v3/prices_for_dates';
 const AIRLINES = 'https://api.travelpayouts.com/data/en/airlines.json';
@@ -27,7 +29,7 @@ export default {
     const origin = req.headers.get('Origin') || '';
     const cors = { 'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0], 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Vary': 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (req.method !== 'GET' || !['/prices', '/discover', '/places', '/where'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
+    if (req.method !== 'GET' || !['/prices', '/discover', '/places', '/where', '/trending'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
     if (url.pathname === '/where') {
       if (!allowed.includes(origin)) return json({ error: 'forbidden' }, 403, cors);
       return json(whereFrom(req.cf), 200, { ...cors, 'Cache-Control': 'private, no-store' });
@@ -41,6 +43,17 @@ export default {
     }
     if (!env.TP_TOKEN) return json({ error: 'not_configured' }, 503, cors);
 
+    if (url.pathname === '/trending') {
+      const cache = (typeof caches !== 'undefined' && caches.default) || null;
+      const key = new Request(url.origin + '/trending?' + CACHE_VER + '|' + new Date().toISOString().slice(0, 7));
+      if (cache) { const hit = await cache.match(key); if (hit) return withCors(hit, cors); }
+      let body = null;
+      try { body = await trending(env, search); } catch (e) { body = null; }
+      if (!body) return json({ error: 'provider_unavailable' }, 502, cors);
+      const res = json({ ...body, basis: 'Ranked by how often Aviasales users searched routes from 8 major hubs this month and next; domestic routes left out.', checkedAt: new Date().toISOString(), source: 'Travelpayouts Data API (Aviasales)' }, 200, { ...cors, 'Cache-Control': 'public, max-age=21600' });
+      if (cache && ctx && ctx.waitUntil) ctx.waitUntil(cache.put(key, res.clone()));
+      return res;
+    }
     const q = parseQuery(url.searchParams);
     if (q.error) return json({ error: 'bad_request', detail: q.error }, 400, cors);
 

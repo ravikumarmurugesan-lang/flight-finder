@@ -588,7 +588,7 @@ function calc() {
 // ---------------- Main render ----------------
 function renderResults() {
   const list = scored();
-  renderDState(); renderShortlist(list); renderTrend(); renderCards(list); renderCompare(list);
+  renderDState(); renderShortlist(list); renderTrend(); renderCards(list); renderCompare(list); renderWorld();
   if (offDest) renderOffers();
   $('lede').textContent = provider() === 'feed' || provider() === 'demo' ? 'Discover destinations, see recent indicative fares, and open flight searches with your trip details.' : 'Discover destinations and open flight searches with your trip details.';
   $('footNote').textContent = 'Flight times marked “estimate” are worked out from distance for a nonstop flight; they are not schedules. ' + (provider() === 'feed' ? 'Indicative fares are cached prices for one adult from Aviasales searches and can change at any time.' : 'No prices are stored in this page: each search link opens a live search on that site.');
@@ -802,6 +802,75 @@ function renderFromNote() {
   n.textContent = f.by === 'location' ? `We picked ${byCode[f.c].city}, the nearest airport we list to ${f.city || 'your approximate location'}. Change it any time.` : `We picked ${byCode[f.c].city} from your browser's language settings. Change it any time.`;
 }
 
+// ---------------- Trending around the world ----------------
+// Real search popularity from the price helper (/trending): 8 hubs, this month and next. No prices here:
+// they would be from other cities. The visitor gets a button for fares from their own airport.
+let world = { state: 'idle', list: [], hubs: [], checkedAt: '' }, wSel = 0, wTimer = null, wUser = false;
+const WW = 1000, WH = 389, WTOP = 80, WBOT = -60;
+const wx = lo => (lo + 180) / 360 * WW, wy = la => (WTOP - Math.max(WBOT, Math.min(WTOP, la))) / (WTOP - WBOT) * WH;
+const placeName = a => /^London /.test(a.city) ? 'London' : a.city;
+async function loadWorld() {
+  if (!PRICE_API || FX) return;
+  world.state = 'loading';
+  try {
+    const r = await fetch(PRICE_API + '/trending'); if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    world = { state: 'ok', list: (j.trending || []).filter(t => byCode[t.code]).slice(0, 10), hubs: (j.hubs || []).filter(h => h.lat != null), checkedAt: j.checkedAt || '' };
+  } catch (e) { world.state = 'error'; }
+  renderWorld(); startWorldCycle();
+}
+function wArc(h, a) {
+  const x1 = wx(h.lon), y1 = wy(h.lat), x2 = wx(a.lo), y2 = wy(a.la);
+  const mx = (x1 + x2) / 2, my = Math.max(8, (y1 + y2) / 2 - Math.hypot(x2 - x1, y2 - y1) * 0.28);
+  return `M${x1.toFixed(1)},${y1.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+}
+function renderWorld() {
+  const S = $('worldS'); if (!S) return;
+  if (world.state !== 'ok' || !world.list.length) { S.hidden = true; return; }
+  S.hidden = false;
+  const L = world.list, sel = L[wSel] || L[0], a = byCode[sel.code], hubBy = Object.fromEntries(world.hubs.map(h => [h.code, h]));
+  const max = L[0].score, motion = !reduced(), o = origin();
+  const arcs = sel.hubs.map(c => hubBy[c]).filter(Boolean).map((h, i) => {
+    const d = wArc(h, a);
+    return `<path class="warc" d="${d}" style="animation-delay:${i * 0.12}s"/>${motion ? `<circle class="wplane" r="3"><animateMotion dur="${2.6 + i * 0.2}s" repeatCount="indefinite" path="${d}" begin="${i * 0.12}s"/></circle>` : ''}`;
+  }).join('');
+  const placed = [];
+  const hubs = world.hubs.map(h => { const x = wx(h.lon), y = wy(h.lat), lab = !placed.some(([px, py]) => Math.hypot(px - x, py - y) < 45); if (lab) placed.push([x, y]);
+    return `<g class="whub${sel.hubs.includes(h.code) ? ' on' : ''}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="3"/>${lab ? `<text y="${y < 60 ? 16 : -7}">${esc(h.city)}</text>` : ''}</g>`; }).join('');
+  const dots = L.map((t, i) => { const b = byCode[t.code], r = 3 + 5 * t.score / max;
+    return `<g class="wdot${i === wSel ? ' on' : ''}" data-wi="${i}" transform="translate(${wx(b.lo).toFixed(1)},${wy(b.la).toFixed(1)})"><circle class="wpulse" r="${r.toFixed(1)}" style="animation-delay:${(i * 0.3) % 2}s"/><circle r="${r.toFixed(1)}"/>${i === wSel ? `<text class="wlab" y="${(-r - 6).toFixed(1)}">${esc(placeName(b))}</text>` : ''}</g>`; }).join('');
+  $('wsvg').innerHTML = `<g>${arcs}</g>${hubs}${dots}`;
+  const h = typHi(a), from = sel.hubs.map(c => hubBy[c] ? hubBy[c].city : c);
+  $('wdet').innerHTML = `<p class="wkick">#${wSel + 1} trending</p><h3>${esc(placeName(a))}<small>${esc(a.country)}</small></h3>
+    <p>Searched from ${from.length} of ${world.hubs.length} hubs: ${esc(from.join(', '))}.</p>
+    ${h != null ? `<p>${esc(climText(a).replace(/^t/, 'T'))}.</p>` : ''}
+    ${visaBadge(a)}
+    <div class="wact">${a.c !== st.oa ? `<button type="button" class="btn go" data-wgo="${a.c}">Fares from ${esc(o.city)}</button>` : ''}<button type="button" class="btn swap" data-plan="${a.c}">Plan the days</button></div>`;
+  $('wlist').innerHTML = L.map((t, i) => {
+    const b = byCode[t.code], on = i === wSel;
+    return `<li class="${on ? 'on' : ''}"><button type="button" class="wbtn" data-wi="${i}" aria-pressed="${on}"><span class="wrk">${i + 1}</span><span class="wnm"><b>${esc(placeName(b))}</b><small>${esc(b.country)}</small></span><span class="wbar" aria-hidden="true"><i style="width:${Math.round(100 * t.score / max)}%"></i></span></button></li>`;
+  }).join('');
+  $('worldSub').textContent = `What travellers are searching for right now, from ${world.hubs.map(h => h.city).join(', ')}.`;
+  $('wNote').textContent = `Ranked by how often Aviasales users searched routes from these ${world.hubs.length} hubs this month and next, with domestic routes left out${world.checkedAt ? '; updated ' + new Date(world.checkedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}. Popularity, not price: tap “Fares from ${o.city}” for indicative fares from your airport.`;
+}
+function startWorldCycle() {
+  clearInterval(wTimer); if (reduced() || world.state !== 'ok') return;
+  wTimer = setInterval(() => {
+    if (wUser || document.hidden) return;
+    const r = $('worldS').getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+    wSel = (wSel + 1) % Math.min(6, world.list.length); renderWorld();
+  }, 5000);
+}
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-wi]'); if (w) { wUser = true; wSel = +w.dataset.wi; renderWorld(); return; }
+  const g = e.target.closest('[data-wgo]'); if (g) { const c = g.dataset.wgo, b = byCode[c]; if (!b) return; st.mode = 'direct'; st.xa = c; st.xc = b.iso; render(); openOffers(c); }
+});
+// Sections fade in as they scroll into view (not for visitors who prefer reduced motion).
+if (!reduced() && 'IntersectionObserver' in window) {
+  const io = new IntersectionObserver(es => { for (const x of es) if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }, { threshold: 0.08 });
+  for (const el of document.querySelectorAll('.reveal')) io.observe(el);
+} else for (const el of document.querySelectorAll('.reveal')) el.classList.add('in');
+
 // ---------------- Events ----------------
 for (const b of document.querySelectorAll('.entry-btn')) b.onclick = () => { st.mode = b.dataset.mode; if (st.mode === 'direct') st.exp = st.exp; render(); showStep(1, true); };
 $('prog').onclick = e => { const b = e.target.closest('button[data-go]'); if (b) showStep(+b.dataset.go, true); };
@@ -865,7 +934,7 @@ if (demoAllowed()) {
   s.onload = () => { FX = window.FFFIX; $('demoBanner').hidden = false; $('demoBanner').textContent = 'DEMO MODE: ' + FX.label + ' Remove ?demo=1 to leave.'; if (st.cur !== 'EUR') st.cur = 'EUR'; if (FX.dates[0] >= K.ymd(today())) { st.d1 = FX.dates[0]; st.d2 = FX.dates[1]; st.trip = 'rt'; st.hol = ''; } start(); };
   s.onerror = start; document.head.appendChild(s);
 } else start();
-loadPassports();
+loadPassports(); loadWorld();
 if (FRESH && !QP.has('from')) locate(); else if (QP.has('from')) originTouched = true;
 if (DEEP) setTimeout(() => {
   if (st.mode === 'direct' && byCode[st.xa]) { if (QP.get('plan') === '1') openPlan(st.xa); else openOffers(st.xa); }

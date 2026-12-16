@@ -10,13 +10,13 @@
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/"},{"@type":"WebApplication","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/","applicationCategory":"TravelApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Family holiday flight finder: destinations matched to your trip type and the month's typical weather, indicative fares, booking-site comparison and a day-by-day plan."}]}</script>
 <meta name="claude:search" content="Family holiday flight finder: choose a departure airport, a region or exact destination, dates, travellers with children's ages, a budget and trip type. It shortlists destinations (best family fit, lowest checked fare, shortest journey), shows popular and cheapest destinations when a fare feed is connected, labels indicative prices honestly, compares seller offers for one itinerary, and links to booking sites with the trip filled in.">
-<script src="affiliates.js?v=202612161819"></script>
-<script src="js/data.js?v=202612161819"></script>
-<script src="js/core.js?v=202612161819"></script>
+<script src="affiliates.js?v=202612161827"></script>
+<script src="js/data.js?v=202612161827"></script>
+<script src="js/core.js?v=202612161827"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=202612161819">
-<link rel="stylesheet" href="css/shortlist.css?v=202612161819">
+<link rel="stylesheet" href="css/app.css?v=202612161827">
+<link rel="stylesheet" href="css/shortlist.css?v=202612161827">
 </head>
 <body>
 <div class="demo-banner" id="demoBanner" hidden role="status"></div>
@@ -166,6 +166,18 @@
   <div id="trend" class="trend"></div>
  </section>
 
+ <section id="worldS" class="world reveal" hidden aria-labelledby="worldH">
+  <div class="whead">
+   <h2 id="worldH"><span class="ico" aria-hidden="true" style="--ib:var(--t-teal)">🌍</span>Trending around the world</h2>
+   <p class="sub" id="worldSub"></p>
+  </div>
+  <div class="wwrap">
+   <div class="wmap"><img src="img/world.svg" alt="" aria-hidden="true" width="1000" height="389"><svg id="wsvg" viewBox="0 0 1000 389" role="img" aria-label="World map of trending destinations"></svg></div>
+   <div class="wbody"><div id="wdet" class="wdet" aria-live="polite"></div><ol id="wlist" class="wlist"></ol></div>
+  </div>
+  <p class="wnote" id="wNote"></p>
+ </section>
+
  <section id="destS">
   <div class="dhead">
    <div><h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-teal)">📍</span><span id="destH">Destinations</span></h2>
@@ -252,6 +264,6 @@
   <div class="dlg-btns"><button value="cancel" class="btn swap">Go back</button><button value="ok" class="btn go" id="rfOk">Continue</button></div>
  </form>
 </dialog>
-<script src="js/app.js?v=202612161819"></script>
+<script src="js/app.js?v=202612161827"></script>
 </body>
 </html>
