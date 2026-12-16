@@ -467,9 +467,8 @@ async function handoff(id) {
   $('rfOk').textContent = 'Continue';
   $('refreshDlg').onclose = () => {
     if ($('refreshDlg').returnValue !== 'ok') return;
-    if (fresh.link) window.open(fresh.link, '_blank', 'noopener');
-    else $('offers').insertAdjacentHTML('afterbegin', '<p class="fmsg">Demo: there is no real booking site to open.</p>');
     const i = offState.offers.indexOf(o); if (i >= 0) offState.offers[i] = fresh; renderOffers();
+    $('offers').insertAdjacentHTML('afterbegin', fresh.link ? `<p class="fmsg">Price confirmed: <a class="btn go" href="${esc(fresh.link)}" target="_blank" rel="noopener">Open ${esc(fresh.seller)} ↗</a></p>` : '<p class="fmsg">Demo: there is no real booking site to open.</p>');
   };
   $('refreshDlg').showModal();
 }
