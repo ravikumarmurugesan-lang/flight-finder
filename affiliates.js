@@ -66,4 +66,4 @@ window.AFFILIATES = {
 //  Leave '' until the helper is set up; the page then recommends
 //  the best site to search instead of showing prices.
 // ------------------------------------------------------------
-window.PRICE_API = '';
+window.PRICE_API = 'https://holidayflightfinder-prices.ravikumarmurugesan.workers.dev';
