@@ -1,22 +1,51 @@
-# Flight finder
+# Holiday Flight Finder
 
-Pick a departure country and airport, then a destination country or continent, and get one-click searches on Google Flights, Skyscanner, Kayak, Kiwi and about 50 other booking sites, plus low-cost airlines for the route and school-holiday date presets (Christmas, Easter, summer, winter).
+A family holiday finder: choose a departure airport, a region or an exact destination, dates, travellers (with each child's age), a budget and the kind of holiday. The page suggests a shortlist (best family fit, lowest checked fare, shortest journey), lists destinations you can compare side by side, and opens booking sites with the trip filled in.
 
-The live "Find fares" search works only when the page is opened inside Claude; everywhere else the booking-site links give live prices.
+Plain static site (GitHub Pages), no build step.
+
+| File | What it is |
+| --- | --- |
+| `index.html`, `css/` | Page and styles |
+| `js/data.js` | Airports, editorial trip-type tags, airline directory |
+| `js/core.js` | Pure logic: money in minor units, party/age mapping, comparable totals, itinerary grouping, ranking, booking links |
+| `js/app.js` | The interface |
+| `js/fixtures.js` | Fictional demo offers, loaded only with `?demo=1` and never on holidayflightfinder.com |
+| `affiliates.js` | Affiliate IDs and `window.PRICE_API` |
+| `price-helper/` | Cloudflare Worker that keeps the fare-data token secret |
+| `tests/` | `node --test tests/*.test.*` |
+
+## How prices are shown
+
+Prices are never invented. Each one carries its state:
+
+- **No prices** (default until the price helper is set up): suggestions use trip type and an estimated flight time worked out from distance; every card has a “Check current price” link.
+- **Indicative**: fares from the Travelpayouts / Aviasales Data API (prices other travellers found recently, for **one adult**). Shown per adult with a separate, labelled rough guide for your seats. Never shown as a family quote or as “within budget” for certain.
+- **Complete comparable total**: only for providers that price your whole party with bags and seats. `comparable total = party fare + requested extras not included + known mandatory fees`; an offer with unpriced extras is marked incomplete and never gets the “lowest” badge.
+- **Demo**: open `index.html?demo=1` locally to see the seller-comparison table, refresh-before-booking and badges with fictional data.
+
+When the page runs inside Claude, a “Find fares with Claude” button can search the web; results are per adult, indicative and linked to their sources.
+
+## Turning on the price helper
+
+1. Join Travelpayouts, connect the Aviasales program and copy your API token (Profile → API token).
+   Check the current access rules and permitted display of Data API prices before going live.
+2. Deploy the Worker:
+   ```
+   cd price-helper
+   npx wrangler login
+   npx wrangler secret put TP_TOKEN      # paste the token; it is never stored in the repo
+   npx wrangler deploy
+   ```
+   Settings in `wrangler.toml`: `ALLOWED_ORIGINS` (sites allowed to call it) and optional `MARKER` (your Travelpayouts partner ID for Aviasales links).
+3. Put the Worker URL in `affiliates.js`: `window.PRICE_API = 'https://holidayflightfinder-prices.<you>.workers.dev';`
+
+Endpoints: `GET /prices?origins=FRA&dest=LCA&d1=YYYY-MM-DD[&d2=…]&cur=eur` and `GET /discover?origins=FRA&d1=…[&d2=…]&cur=eur[&dests=…]` (cheapest per destination plus most-searched routes). Results are filtered to the exact departure airports chosen, so Frankfurt (FRA) never includes Frankfurt-Hahn (HHN) unless the user ticks it. A provider failure returns `502 provider_unavailable`, which the page shows as “unavailable”, not “no flights”.
+
+Live, bookable family prices (Aviasales Search API, Skyscanner Travel API) need separate partner approval with traffic requirements; see the brief.
 
 ## Adding your affiliate IDs
 
-All affiliate settings live in [`affiliates.js`](affiliates.js). After a program approves you:
-
-1. Open `affiliates.js` on GitHub and click the pencil (Edit) icon.
-2. Paste your ID into the matching line, e.g. `aid: '1234567'` for Booking.com or `marker: '123456'` for Aviasales.
-   For programs that give you a tracking-link template, paste it as `wrap`, with `{url}` where the destination address goes.
-3. Click **Commit changes**. The live site updates in about a minute.
-
-When at least one ID is filled in, the page shows a short affiliate notice and marks those links `rel="sponsored"`.
+All affiliate settings live in [`affiliates.js`](affiliates.js). Paste your ID into the matching line (e.g. `aid` for Booking.com) or a tracking template as `wrap` with `{url}`. When an ID is filled in, those links are marked `rel="sponsored"`.
 
 Legal pages: [privacy.html](privacy.html) and [affiliate-disclosure.html](affiliate-disclosure.html).
-
-## Live prices (price helper)
-
-The results screen ranks fares and recommends one to book. Fares come from the Travelpayouts flight price feed through a small Cloudflare Worker in [`price-helper/`](price-helper), which keeps the API token secret. Until it is set up (`window.PRICE_API` in `affiliates.js` is empty), the page recommends the best site to search instead.

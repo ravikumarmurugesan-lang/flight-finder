@@ -1,0 +1,601 @@
+// Holiday Flight Finder UI. Pure logic lives in core.js; reference data in data.js.
+{
+const D = window.FFDATA, K = window.FFCORE;
+const { CONT, C, byIso, ALL, byCode, CITY, CURS, CURBY, AIR, ALN, EXPERIENCES } = D;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scrollTo = el => el && el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const addDays = n => { const d = today(); d.setDate(d.getDate() + n); return K.ymd(d); };
+const cityOf = c => CITY[c] || c;
+const timeStr = iso => { try { return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+const fmtD = s => K.DAY.test(s || '') ? new Date(s + 'T00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : (s || '');
+const monthName = s => K.DAY.test(s || '') ? new Date(s + 'T00:00').toLocaleDateString(undefined, { month: 'long' }) : '';
+
+// ---------------- State ----------------
+const KEY = 'ff-state-v2';
+const DEF = { mode: 'discover', oc: 'DE', oa: 'FRA', near: [], rmode: 'cont', dc: 'EU', xc: 'CY', xa: 'LCA', exp: ['beach'], trip: 'rt', d1: addDays(30), d2: addDays(37), hol: '', adults: 2, kids: [], cab: 'economy', bud: '', scope: 'flights', cur: '', prio: 'value', bags: 0, maxh: '', nonstop: false, seats: false, sort: 'value' };
+let st = { ...DEF };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') st = { ...st, ...s }; } catch (e) {}
+if (!K.DAY.test(st.d1) || st.d1 < K.ymd(today())) { st.d1 = addDays(30); st.d2 = addDays(37); st.hol = ''; }
+if (!byIso[st.oc]) st.oc = 'DE';
+// Only names-free trip details are stored (no personal data is collected at all).
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const rt = () => st.trip === 'rt';
+let party = K.validateParty({ adults: st.adults, kids: st.kids }).party, partyMsgs = [];
+const syncParty = () => { const v = K.validateParty({ adults: st.adults, kids: st.kids }); party = v.party; partyMsgs = v.msgs; st.adults = party.adults; st.kids = party.kids; };
+const tripObj = () => ({ d1: st.d1, d2: st.d2, rt: rt(), cab: st.cab, party });
+const origin = () => byCode[st.oa];
+const routeTo = a => ({ from: origin(), to: a });
+const budgetMinor = () => { const m = K.toMinor(st.bud, st.cur); return m && m > 0 ? m : null; };
+
+// ---------------- Providers ----------------
+const PRICE_API = (typeof window.PRICE_API === 'string' ? window.PRICE_API : '').replace(/\/$/, '');
+const PROD = /(^|\.)holidayflightfinder\.com$/.test(location.hostname);
+const demoAllowed = () => !PROD && new URLSearchParams(location.search).get('demo') === '1';
+let FX = null, sampleFn = null, canWeb = false;
+const provider = () => FX ? 'demo' : PRICE_API ? 'feed' : disc.web ? 'web' : 'none';
+const CAP = {
+  none: { party: false, refresh: false },
+  feed: { party: false, refresh: false, label: 'Aviasales (Travelpayouts fare data)' },
+  web: { party: false, refresh: false, label: 'web sources found by Claude' },
+  demo: { party: true, refresh: true, label: 'demo fixture' }
+};
+
+// Discovery: cheapest + popular destinations for the current origin/dates
+let disc = { key: '', state: 'idle', cheapest: [], popular: [], checkedAt: '', approx: false, web: false, error: '' };
+let discAbort = null, discTimer = 0;
+const discKey = () => [K.originCodes(st).join(','), st.d1, rt() ? st.d2 : '', st.cur, st.mode, st.rmode, st.dc, st.xa].join('|');
+const destPool = () => {
+  const o = new Set(K.originCodes(st));
+  if (st.mode === 'direct') return byCode[st.xa] && !o.has(st.xa) ? [byCode[st.xa]] : [];
+  // A continent search leaves out the home country and anything closer than 300 km (not a flying holiday).
+  const home = origin(), list = st.rmode === 'cont' ? ALL.filter(a => a.cont === st.dc && a.iso !== home.iso) : (byIso[st.dc] ? byIso[st.dc].ap : []);
+  return list.filter(a => !o.has(a.c) && a.c !== 'HHN' && K.km(home, a) >= 300);
+};
+function feedQ(extra) {
+  const q = new URLSearchParams({ origins: K.originCodes(st).join(','), d1: st.d1, cur: st.cur.toLowerCase() });
+  if (rt()) q.set('d2', st.d2);
+  for (const [k, v] of Object.entries(extra || {})) if (v) q.set(k, v);
+  return q;
+}
+async function loadDiscovery(force) {
+  const key = discKey();
+  if (!force && key === disc.key && disc.state !== 'idle') return;
+  discAbort?.abort();
+  const p = provider();
+  if (p === 'none' || (p === 'web' && !force)) { if (p === 'none') disc = { ...disc, key, state: 'none', cheapest: [], popular: [] }; renderResults(); return; }
+  disc = { ...disc, key, state: 'loading' }; renderResults();
+  const ac = discAbort = new AbortController();
+  try {
+    let j;
+    if (p === 'demo') j = { ...FX.discover(st.cur), checkedAt: new Date().toISOString(), approx: false };
+    else if (p === 'feed') {
+      const r = await fetch(PRICE_API + '/discover?' + feedQ({ dests: [...new Set(destPool().map(a => a.c))].join(',') }), { signal: ac.signal });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(body.error || 'http_' + r.status), { code: body.error });
+      j = body;
+    } else j = await webDiscover(ac.signal);
+    if (discKey() !== key) return; // a newer search replaced this one
+    disc = { ...disc, key, state: 'ok', cheapest: j.cheapest || [], popular: j.popular || [], checkedAt: j.checkedAt || new Date().toISOString(), approx: !!j.approx, sources: j.sources || [], error: '' };
+  } catch (e) {
+    if (e.name === 'AbortError' || discKey() !== key) return;
+    disc = { ...disc, key, state: 'error', cheapest: [], popular: [], error: e.code || e.message || 'error' };
+  }
+  renderResults();
+}
+const priceFor = a => {
+  if (disc.state !== 'ok') return null;
+  const r = disc.cheapest.find(x => x.destAirport === a.c) || disc.cheapest.find(x => !x.destAirport && x.dest === cityOf(a.c));
+  if (!r) return null;
+  const minor = K.toMinor(r.price, st.cur);
+  return minor ? { perAdultMinor: minor, stops: Number.isFinite(+r.stops) ? +r.stops : null, durMin: +r.durMin || null, airline: r.airlineName || r.airline || '', link: K.safeUrl(r.link), dep: r.dep, ret: r.ret, src: r.sourceName || '', srcUrl: K.httpsUrl(r.sourceUrl || '') } : null;
+};
+
+// Claude web search (only when this page runs inside Claude and the visitor asks)
+(async () => {
+  try {
+    const c = window.claude; if (!c?.use) return;
+    const sm = await c.use('sample'); if (!sm) return;
+    const lim = await sm.limits?.(); if (!lim?.webSearch) return;
+    sampleFn = sm; canWeb = true; renderResults();
+  } catch (e) {}
+})();
+const ask = async (prompt, signal) => {
+  const r = await sampleFn(prompt, { webSearch: true, modelTier: 'default', signal, cache: true });
+  const m = String(r.text || '').match(/\{[\s\S]*\}/);
+  return m ? JSON.parse(m[0]) : {};
+};
+async function webDiscover(signal) {
+  const o = origin(), pool = scored().slice(0, 10).map(c => c.a);
+  const prompt = `You are a careful flight fare researcher. Use web search. Never invent a price: only report prices you actually found on a page, with that page's https URL.
+Departure airport(s): ${K.originCodes(st).join(', ')} (${o.city}).
+Dates: depart ${st.d1}${rt() ? ', return ' + st.d2 : ', one way'}. Cabin: ${st.cab}. Currency: ${st.cur}.
+1) For each of these destination airports, find the lowest fare you can see for ONE ADULT for these dates (or say nothing if none found): ${pool.map(a => a.c + ' (' + a.city + ')').join(', ')}.
+2) List up to 6 destinations that sources describe as popular or trending from ${o.city} in ${monthName(st.d1)}, each with the source.
+Reply with ONLY JSON: {"fares":[{"destination":"IATA","airline":"name","price":123,"stops":0,"duration":"4h 30m","sourceName":"site","sourceUrl":"https://..."}],"popular":[{"destination":"IATA","note":"short reason from source","sourceName":"site","sourceUrl":"https://..."}]}`;
+  const j = await ask(prompt, signal);
+  const dur = t => { const m = String(t || '').match(/(\d+)\s*h(?:\D+(\d+))?/i); return m ? (+m[1]) * 60 + (+(m[2] || 0)) : null; };
+  const fares = (Array.isArray(j.fares) ? j.fares : []).filter(f => byCode[String(f.destination || '').toUpperCase()] && +f.price > 0 && K.httpsUrl(f.sourceUrl));
+  const best = new Map();
+  for (const f of fares.sort((a, b) => a.price - b.price)) { const c = String(f.destination).toUpperCase(); if (!best.has(c)) best.set(c, { destAirport: c, dest: c, price: f.price, stops: f.stops, durMin: dur(f.duration), airlineName: String(f.airline || ''), sourceName: String(f.sourceName || ''), sourceUrl: f.sourceUrl }); }
+  const popular = (Array.isArray(j.popular) ? j.popular : []).filter(p => byCode[String(p.destination || '').toUpperCase()] && K.httpsUrl(p.sourceUrl)).slice(0, 6)
+    .map((p, i) => ({ rank: i + 1, destAirport: String(p.destination).toUpperCase(), dest: String(p.destination).toUpperCase(), note: String(p.note || ''), sourceName: String(p.sourceName || ''), sourceUrl: p.sourceUrl }));
+  return { cheapest: [...best.values()], popular, checkedAt: new Date().toISOString() };
+}
+
+// ---------------- Wizard ----------------
+const kidAgeOpts = () => ['<option value="0">Under 1</option><option value="1">1</option>', ...Array.from({ length: 16 }, (_, i) => `<option value="${i + 2}">${i + 2}</option>`)].join('');
+function fillStatic() {
+  $('oc').innerHTML = C.map(c => `<option value="${c.iso}">${esc(c.name)}</option>`).join('');
+  $('xc').innerHTML = C.map(c => `<option value="${c.iso}">${esc(c.name)}</option>`).join('');
+  $('pax').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option>${n}</option>`).join('');
+  $('bags').innerHTML = Array.from({ length: 10 }, (_, i) => `<option value="${i}">${i === 0 ? 'None, cabin bags only' : i + ' bag' + (i > 1 ? 's' : '')}</option>`).join('');
+  $('cur').innerHTML = CURS.map(c => `<option>${c}</option>`).join('');
+  $('exp').innerHTML = EXPERIENCES.map(([k, n]) => `<button type="button" data-e="${k}" aria-pressed="false">${esc(n)}</button>`).join('');
+}
+function fillOA() {
+  const c = byIso[st.oc];
+  $('oa').innerHTML = c.ap.map(a => `<option value="${a.c}">${esc(a.city)} (${a.c})</option>`).join('');
+  if (!c.ap.some(a => a.c === st.oa)) { st.oa = c.ap[0].c; st.near = []; }
+  $('oa').value = st.oa;
+  const near = K.nearbyAirports(ALL, st.oa, 250);
+  st.near = (st.near || []).filter(c => near.some(a => a.c === c));
+  $('nearW').hidden = !near.length;
+  $('near').innerHTML = near.map(a => `<label class="chk"><input type="checkbox" value="${a.c}" ${st.near.includes(a.c) ? 'checked' : ''}> ${esc(a.city)} (${a.c}) · ${a.km} km from ${esc(origin().city)}${a.c === 'HHN' ? ': a separate airport about 2 hours by road from Frankfurt' : ''}</label>`).join('');
+}
+function fillDC() {
+  if (st.rmode === 'cont') { $('dcL').firstChild.textContent = 'Continent'; $('dc').innerHTML = Object.entries(CONT).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); if (!CONT[st.dc]) st.dc = 'EU'; }
+  else { $('dcL').firstChild.textContent = 'Country'; $('dc').innerHTML = C.map(c => `<option value="${c.iso}">${esc(c.name)}</option>`).join(''); if (!byIso[st.dc]) st.dc = 'ES'; }
+  $('dc').value = st.dc;
+}
+function fillXA() {
+  if (!byIso[st.xc]) st.xc = 'CY';
+  const list = byIso[st.xc].ap.filter(a => a.c !== st.oa);
+  $('xa').innerHTML = list.map(a => `<option value="${a.c}">${esc(a.city)} (${a.c})</option>`).join('');
+  if (!list.some(a => a.c === st.xa)) st.xa = list[0] ? list[0].c : '';
+  $('xa').value = st.xa; $('xc').value = st.xc;
+}
+function renderKids() {
+  $('kids').innerHTML = st.kids.map((k, i) => `<div class="kid"><label>Child ${i + 1} age<select data-k="${i}" data-f="age">${kidAgeOpts()}</select></label>${k.age < 2 ? `<label>Seat<select data-k="${i}" data-f="seat"><option value="0">On a lap</option><option value="1">Own seat</option></select></label>` : ''}<button type="button" class="btn swap" data-rm="${i}" aria-label="Remove child ${i + 1}">Remove</button></div>`).join('');
+  st.kids.forEach((k, i) => { const a = $('kids').querySelector(`[data-k="${i}"][data-f=age]`); a.value = k.age; const s = $('kids').querySelector(`[data-k="${i}"][data-f=seat]`); if (s) s.value = k.seat ? '1' : '0'; });
+  $('addKid').hidden = st.adults + st.kids.length >= 9;
+  $('paxMsg').textContent = partyMsgs.join(' ') + (st.kids.some(k => k.age >= 12) ? ' Children 12 and over usually pay the adult fare.' : '');
+}
+function syncForm() {
+  syncParty();
+  if (!st.cur) st.cur = CURBY[st.oc] || 'EUR';
+  for (const k of ['trip', 'd1', 'd2', 'cab', 'cur', 'maxh', 'sort']) $(k).value = st[k];
+  $('pax').value = st.adults; $('bags').value = st.bags; $('bud').value = st.bud;
+  $('nonstop').checked = !!st.nonstop; $('seats').checked = !!st.seats;
+  $('oc').value = st.oc;
+  $('mCont').setAttribute('aria-pressed', st.rmode === 'cont'); $('mCountry').setAttribute('aria-pressed', st.rmode === 'country');
+  $('discW').hidden = st.mode !== 'discover'; $('dirW').hidden = st.mode !== 'direct';
+  $('l2').textContent = st.mode === 'discover' ? 'Where would you like to go?' : 'Where are you going?';
+  for (const b of $('exp').children) b.setAttribute('aria-pressed', st.exp.includes(b.dataset.e));
+  const unc = st.exp.filter(e => e === 'warm' || e === 'pool');
+  $('expNote').textContent = unc.length ? `We can't check ${unc.map(e => e === 'warm' ? 'weather' : 'pools').join(' or ')} yet, so ${unc.length > 1 ? 'those choices aren’t' : 'that choice isn’t'} used to rank places. Each card links to typical weather for your month.` : 'Trip types are our editorial description of each place, not a guarantee.';
+  for (const b of document.querySelectorAll('[data-scope]')) b.setAttribute('aria-checked', b.dataset.scope === st.scope);
+  for (const b of $('prio').children) b.setAttribute('aria-checked', b.dataset.p === st.prio);
+  $('d2L').style.display = rt() ? '' : 'none'; $('d1').min = K.ymd(today()); $('d2').min = st.d1;
+  const n = rt() ? K.nightsBetween(st.d1, st.d2) : null;
+  $('nightsHint').textContent = n != null ? `${n} night${n === 1 ? '' : 's'} away.` : '';
+  $('holSrc').innerHTML = st.oc === 'DE' ? 'Official school-holiday dates for each German state: <a href="https://www.kmk.org/service/ferien.html" target="_blank" rel="noopener">KMK Ferienkalender ↗</a>' : 'Holiday windows are typical dates only. Check your school calendar and enter your own dates if they differ.';
+  renderKids(); renderHol();
+}
+
+// Holiday windows (typical; exact dates vary by school and region)
+const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, da); };
+const plus = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const nice = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+function holidays() {
+  const t = today(), y = t.getFullYear(), south = origin() && origin().la < -10;
+  const next = f => { let r = f(y); if (r[0] < t) r = f(y + 1); return r; };
+  return [
+    ['xmas', 'Christmas', next(Y => [new Date(Y, 11, 21), new Date(Y + 1, 0, 3)])],
+    ['easter', 'Easter', next(Y => { const E = easter(Y); return [plus(E, -9), plus(E, 8)]; })],
+    ['summer', 'Summer', south ? next(Y => [new Date(Y, 11, 18), new Date(Y + 1, 0, 25)]) : next(Y => [new Date(Y, 6, 18), new Date(Y, 7, 15)])],
+    ['autumn', 'Autumn half-term', south ? next(Y => [new Date(Y, 3, 5), new Date(Y, 3, 19)]) : next(Y => [new Date(Y, 9, 17), new Date(Y, 9, 31)])]
+  ];
+}
+const renderHol = () => { $('hol').innerHTML = holidays().map(([k, n, [a, b]]) => `<button type="button" data-h="${k}" aria-pressed="${st.hol === k && st.d1 === K.ymd(a)}">${n} · ${nice(a)} – ${nice(b)}</button>`).join(''); };
+const holName = () => { const h = holidays().find(x => x[0] === st.hol && K.ymd(x[2][0]) === st.d1); return h ? h[1] : ''; };
+
+let step = 0; const NSTEP = 5;
+function showStep(n, focus) {
+  step = Math.max(0, Math.min(NSTEP, n));
+  for (const f of document.querySelectorAll('.step')) f.hidden = +f.dataset.s !== step;
+  $('prog').hidden = $('nav').hidden = step === 0;
+  for (const b of $('prog').querySelectorAll('button')) { const k = +b.dataset.go; b.setAttribute('aria-current', k === step ? 'step' : 'false'); b.classList.toggle('done', k < step); }
+  $('wNext').textContent = step === NSTEP ? 'Show my shortlist ✈' : 'Next →';
+  $('wStep').textContent = 'Step ' + step + ' of ' + NSTEP;
+  if (focus) document.querySelector(`.step[data-s="${step}"] legend`)?.focus();
+}
+
+// ---------------- Boarding-pass summary ----------------
+const longDate = s => { const d = new Date(s + 'T00:00'); return [d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }), d.getFullYear()]; };
+function renderPass() {
+  const o = origin(), cab = { economy: 'Economy', premiumeconomy: 'Premium economy', business: 'Business', first: 'First' }[st.cab];
+  $('rTrip').textContent = `${rt() ? 'Return' : 'One way'} · ${cab}`;
+  const hn = holName(); $('rHol').hidden = !hn; $('rHol').textContent = hn ? hn + ' holidays' : '';
+  $('rFrom').textContent = K.originCodes(st).join('/'); $('rFromN').textContent = `${o.city}, ${o.country}`;
+  if (st.mode === 'direct' && byCode[st.xa]) { const a = byCode[st.xa]; $('rTo').textContent = a.c; $('rToN').textContent = `${a.city}, ${a.country}`; }
+  else { $('rTo').textContent = st.rmode === 'cont' ? st.dc : st.dc; $('rToN').textContent = 'Somewhere in ' + (st.rmode === 'cont' ? CONT[st.dc] : byIso[st.dc]?.name); }
+  const [a, ay] = longDate(st.d1); $('rD1').textContent = a; $('rD1y').textContent = ay;
+  $('rNw').style.visibility = $('rRet').style.visibility = rt() ? 'visible' : 'hidden';
+  if (rt()) { const [b, by] = longDate(st.d2); $('rD2').textContent = b; $('rD2y').textContent = by; $('rNights').textContent = K.nightsBetween(st.d1, st.d2); }
+  $('sWho').textContent = K.peopleOf(party) + (K.peopleOf(party) === 1 ? ' person' : ' people');
+  $('sWho').title = K.partyText(party);
+  const bm = budgetMinor(); $('sBud').textContent = bm ? K.fmtMinor(bm, st.cur) + (st.scope === 'holiday' ? ' holiday' : ' flights') : 'Not set';
+  $('sBags').textContent = st.bags;
+}
+
+// ---------------- Candidates and ranking ----------------
+let showAll = false; const cmp = new Set(); let offDest = '';
+function candidates() {
+  const o = origin();
+  return destPool().map(a => { const d = K.km(o, a); return { a, distKm: d, estMin: K.estMinutes(d), price: priceFor(a) }; });
+}
+const prefs = () => ({ exp: st.exp, nonstop: st.nonstop, maxMin: st.maxh ? +st.maxh * 60 : null });
+const scored = () => K.scoreCandidates(candidates(), prefs());
+const roughFamily = c => c.price ? c.price.perAdultMinor * K.seatsOf(party) : null;
+const budgetOf = c => K.budgetCheck({ budgetMinor: budgetMinor(), scope: st.scope, familyTotal: null, roughEstimate: roughFamily(c) });
+function sortList(list, by) {
+  const p = c => c.price ? c.price.perAdultMinor : Infinity;
+  if (by === 'cheap') return [...list].sort((a, b) => p(a) - p(b) || a.time - b.time);
+  if (by === 'fast') return [...list].sort((a, b) => a.time - b.time);
+  return [...list].sort((a, b) => b.fitScore - a.fitScore);
+}
+function compromise(c) {
+  if (c.issues.length) return c.issues[0];
+  if (!c.price) return 'Price not checked yet';
+  if (c.price.stops > 0) return c.price.stops + ' stop' + (c.price.stops > 1 ? 's' : '') + ' on the checked fare';
+  const b = budgetOf(c); if (b.state === 'maybe-over') return b.text;
+  if (c.time > 300) return 'Long travel day with children';
+  return 'Popular dates can sell out: check soon';
+}
+
+// ---------------- Rendering helpers ----------------
+const m = v => K.fmtMinor(v, st.cur);
+const TAGN = { b: 'Beach', c: 'City break', s: 'Sightseeing', n: 'Nature' };
+const tagsText = a => [...(a.tags || '')].map(t => TAGN[t]).filter(Boolean).join(' · ');
+const weatherUrl = a => 'https://www.google.com/search?q=' + encodeURIComponent(`${a.city} average weather ${monthName(st.d1)}`);
+function priceBlock(c, big) {
+  if (c.price) {
+    const rough = roughFamily(c), b = budgetOf(c), src = provider() === 'web' ? (c.price.src ? 'found on ' + c.price.src : 'found on the web') : provider() === 'demo' ? 'demo data' : 'recent Aviasales search';
+    return `<div class="pb${big ? ' big' : ''}"><span class="qs ind">Indicative</span><b>${m(c.price.perAdultMinor)}</b><small>per adult · ${esc(src)}${disc.checkedAt ? ' · checked ' + timeStr(disc.checkedAt) : ''}${disc.approx ? ' · nearby dates' : ''}</small>
+      <small class="rough">Rough guide for ${K.seatsOf(party)} seat${K.seatsOf(party) > 1 ? 's' : ''}: ≈ ${m(rough)}. Not a quote: children's fares, bags and seats differ.</small>
+      ${b.state !== 'none' ? `<small class="bud b-${b.state}">${esc(b.text)}</small>` : ''}</div>`;
+  }
+  const b = budgetOf(c);
+  return `<div class="pb${big ? ' big' : ''}"><span class="qs na">${disc.state === 'loading' ? 'Checking…' : 'Price not checked'}</span><a class="btn swap" href="${esc(K.LINKS.google(routeTo(c.a), tripObj()).url)}" target="_blank" rel="noopener">Check current price ↗</a>${b.state === 'unverifiable' ? `<small class="bud b-unverifiable">${esc(b.text)}</small>` : ''}</div>`;
+}
+const journeyText = c => c.actualTime
+  ? `${c.stops === 0 ? 'Nonstop' : c.stops != null ? c.stops + ' stop' + (c.stops > 1 ? 's' : '') : ''} · ${K.fmtDur(c.time)} (checked fare)`
+  : `About ${K.fmtDur(c.estMin)} flying if nonstop (distance estimate, not a schedule)`;
+const BADGE = { fit: 'Best family fit', cheap: 'Lowest indicative fare', fast: 'Shortest journey' };
+const badgeFor = (k, c) => k === 'fast' && !c.actualTime ? 'Shortest estimated flight' : BADGE[k];
+
+function recCard({ c, badges }) {
+  const a = c.a;
+  return `<article class="rcard">
+    <div class="rtop">${badges.map(b => `<span class="badge">${esc(badgeFor(b, c))}</span>`).join('')}</div>
+    <h3>${esc(a.city)} <span class="code">${K.originCodes(st)[0]} → ${a.c}</span></h3>
+    <p class="hint">${esc(a.country)}${tagsText(a) ? ' · ' + esc(tagsText(a)) : ''} · ${esc(fmtD(st.d1))}${rt() ? ' – ' + esc(fmtD(st.d2)) + ' · ' + K.nightsBetween(st.d1, st.d2) + ' nights' : ''}</p>
+    ${priceBlock(c, true)}
+    <ul class="why">${c.factors.slice(0, 3).map(f => `<li>${esc(f)}</li>`).join('')}</ul>
+    <p class="comp"><b>Compromise:</b> ${esc(compromise(c))}</p>
+    <div class="acts"><button type="button" class="btn go" data-off="${a.c}">Compare flight offers</button><a class="wx" href="${esc(weatherUrl(a))}" target="_blank" rel="noopener">Typical ${esc(monthName(st.d1))} weather ↗</a></div>
+  </article>`;
+}
+function destCard(c) {
+  const a = c.a, on = cmp.has(a.c);
+  return `<article class="dcard">
+    <div class="dtop"><h3>${esc(a.city)} <span class="code">${a.c}</span></h3><label class="chk sm"><input type="checkbox" data-cmp="${a.c}" ${on ? 'checked' : ''} ${!on && cmp.size >= 3 ? 'disabled' : ''}> Compare</label></div>
+    <p class="hint">${esc(a.country)}${tagsText(a) ? ' · ' + esc(tagsText(a)) : ''}</p>
+    ${priceBlock(c)}
+    <p class="jt">${esc(journeyText(c))}</p>
+    <p class="reason"><b>Why:</b> ${esc(c.factors[0] || '')}</p>
+    <p class="comp"><b>Compromise:</b> ${esc(compromise(c))}</p>
+    <div class="acts"><button type="button" class="btn go" data-off="${a.c}">Compare flight offers</button><a class="wx" href="${esc(weatherUrl(a))}" target="_blank" rel="noopener">Weather ↗</a></div>
+  </article>`;
+}
+
+function renderDState() {
+  const p = provider(), el = $('dstate');
+  let h = '';
+  if (p === 'demo') h = `<span class="qs demo">Demo</span> ${esc(FX.label)}`;
+  else if (disc.state === 'loading') h = '<span class="spin"></span>Checking recent fares…';
+  else if (disc.state === 'ok') h = `<span class="qs ind">Indicative</span> ${p === 'web' ? 'Fares Claude found on the web just now, for one adult, each with its source.' : 'Fares that Aviasales users found recently, for one adult.'} Checked ${timeStr(disc.checkedAt)}${disc.approx ? '; no fares were saved for your exact dates, so some are for nearby dates' : ''}. Not a quote for your family: always confirm on the booking site.`;
+  else if (disc.state === 'error') h = `<span class="qs na">Unavailable</span> The fare service isn't responding right now${disc.error === 'rate_limited' ? ' (too many requests)' : ''}. Destinations below are suggested without prices; every “Check current price” link still works.`;
+  else h = `<span class="qs na">No prices</span> Prices aren't connected on this site yet, so suggestions use trip type and estimated flight time. Use “Check current price” for live fares.`;
+  if (canWeb && p !== 'demo' && p !== 'feed' && disc.state !== 'loading') h += ` <button type="button" class="btn swap" id="webGo">${disc.state === 'ok' ? 'Search again' : 'Find fares with Claude (web search)'}</button>`;
+  el.innerHTML = h;
+  const w = $('webGo'); if (w) w.onclick = () => { disc.web = true; loadDiscovery(true); };
+}
+
+function renderShortlist(list) {
+  const o = origin(), region = st.mode === 'direct' ? (byCode[st.xa]?.city || '') : st.rmode === 'cont' ? CONT[st.dc] : byIso[st.dc]?.name;
+  $('resH').textContent = st.mode === 'direct' ? `${o.city} to ${region}` : `Your shortlist: ${o.city} to ${region}`;
+  $('resSub').textContent = `${K.partyText(party)} · ${fmtD(st.d1)}${rt() ? ' – ' + fmtD(st.d2) : ', one way'}${st.mode === 'discover' && st.exp.length ? ' · ' + st.exp.map(e => (EXPERIENCES.find(x => x[0] === e) || [])[1]).filter(Boolean).join(', ') : ''}${budgetMinor() ? ' · budget ' + m(budgetMinor()) + (st.scope === 'holiday' ? ' for the whole holiday' : ' for return flights') : ''}.`;
+  if (!list.length) { $('short').innerHTML = '<div class="empty">No destinations in this area from your airport. Try another region.</div>'; return; }
+  const picks = K.pickShortlist(list, prefs());
+  let h = picks.map(recCard).join('');
+  if (!list.some(c => c.price) && st.mode === 'discover') {
+    const ev = K.LINKS.skyscanner({ from: o, to: { c: 'everywhere', city: 'everywhere' } }, tripObj()).url;
+    h += `<article class="rcard ghost"><div class="rtop"><span class="badge muted">Lowest price</span></div><h3>Not checked</h3><p>We can't show which place is cheapest without a fare feed, and we won't guess.</p><div class="acts"><a class="btn swap" href="${esc(ev)}" target="_blank" rel="noopener">Cheapest places on Skyscanner ↗</a><a class="btn swap" href="https://www.google.com/travel/explore" target="_blank" rel="noopener">Google Travel Explore ↗</a></div></article>`;
+  }
+  $('short').innerHTML = h;
+}
+
+function renderTrend() {
+  const o = origin(), mon = monthName(st.d1);
+  $('trendH').textContent = `Popular from ${o.city} in ${mon}`;
+  const pop = disc.state === 'ok' ? disc.popular.filter(r => byCode[r.destAirport] || ALL.some(a => cityOf(a.c) === r.dest)) : [];
+  if (!pop.length) {
+    $('trendSub').textContent = disc.state === 'loading' ? 'Checking…' : provider() === 'none' ? 'Popular destinations appear here once the fare feed is connected. Until then, explore what people are booking:' : disc.state === 'error' ? 'Not available right now.' : 'No popularity data for these dates yet.';
+    $('trend').innerHTML = provider() === 'none' || disc.state === 'error' ? `<div class="links"><a href="https://www.google.com/travel/explore" target="_blank" rel="noopener">Google Travel Explore ↗</a><a href="${esc(K.LINKS.skyscanner({ from: o, to: { c: 'everywhere', city: 'everywhere' } }, tripObj()).url)}" target="_blank" rel="noopener">Skyscanner “Everywhere” ↗</a></div>` : '';
+    return;
+  }
+  $('trendSub').textContent = provider() === 'web' ? 'Destinations that sources describe as popular for this month. Each links to its source.' : provider() === 'demo' ? 'Demo data.' : `Ranked by how often Aviasales users searched these routes recently, with the lowest fare they found for one adult (indicative).`;
+  $('trend').innerHTML = pop.slice(0, 8).map(r => {
+    const a = byCode[r.destAirport] || ALL.find(x => cityOf(x.c) === r.dest), price = r.price ? K.toMinor(r.price, st.cur) : null;
+    return `<div class="tcard"><span class="rank">#${r.rank}</span><div><b>${esc(a.city)}</b><small>${esc(a.country)}${r.note ? ' · ' + esc(r.note) : ''}</small>${price ? `<small>from ${m(price)} per adult (indicative)</small>` : ''}${r.sourceUrl && K.httpsUrl(r.sourceUrl) ? `<small><a href="${esc(K.httpsUrl(r.sourceUrl))}" target="_blank" rel="noopener">Source: ${esc(r.sourceName || 'link')} ↗</a></small>` : ''}</div><button type="button" class="btn swap" data-off="${a.c}">Offers</button></div>`;
+  }).join('');
+}
+
+function renderCards(list) {
+  const sorted = sortList(list, st.sort), n = showAll ? sorted.length : Math.min(6, sorted.length);
+  $('destS').hidden = st.mode === 'direct';
+  $('destH').textContent = `All destinations (${list.length})`;
+  $('destSub').textContent = 'Tick up to three to compare side by side.';
+  $('cards').innerHTML = sorted.slice(0, n).map(destCard).join('') || '<div class="empty">No destinations match.</div>';
+  $('more').hidden = sorted.length <= 6; $('more').textContent = showAll ? 'Show fewer' : `Show all ${sorted.length} destinations`;
+  $('cmpBar').hidden = cmp.size === 0; $('cmpTxt').textContent = `${cmp.size} of 3 selected`;
+  $('cmpGo').disabled = cmp.size < 2;
+}
+function renderCompare(list) {
+  const rows = list.filter(c => cmp.has(c.a.c));
+  if (rows.length < 2 || !$('cmpOut').dataset.open) { $('cmpOut').innerHTML = ''; return; }
+  const line = (label, f) => `<tr><th scope="row">${label}</th>${rows.map(c => `<td>${f(c)}</td>`).join('')}</tr>`;
+  $('cmpOut').innerHTML = `<div class="tablewrap"><table class="ftab cmpt"><caption>Comparing ${rows.length} destinations</caption><thead><tr><td></td>${rows.map(c => `<th scope="col">${esc(c.a.city)} (${c.a.c})</th>`).join('')}</tr></thead><tbody>
+    ${line('Fare', c => c.price ? `${m(c.price.perAdultMinor)} per adult <small>(indicative)</small>` : 'Not checked')}
+    ${line('Rough family guide', c => c.price ? '≈ ' + m(roughFamily(c)) + ' <small>(not a quote)</small>' : '—')}
+    ${line('Budget', c => esc(budgetOf(c).text || '—'))}
+    ${line('Journey', c => esc(journeyText(c)))}
+    ${line('Trip type', c => esc(tagsText(c.a) || '—'))}
+    ${line('Why', c => esc(c.factors[0] || ''))}
+    ${line('Compromise', c => esc(compromise(c)))}
+    ${line('', c => `<button type="button" class="btn go" data-off="${c.a.c}">Compare flight offers</button>`)}
+  </tbody></table></div>`;
+}
+
+// ---------------- Offers for one destination ----------------
+let offState = { key: '', state: 'idle', offers: [], checkedAt: '', error: '' }, offAbort = null;
+const offKey = () => [offDest, discKey(), st.bags, st.seats, K.partyText(party)].join('|');
+async function openOffers(code) {
+  offDest = code; $('offerS').hidden = false;
+  renderSites(); renderOffers(); scrollTo($('offerS'));
+  await loadOffers();
+}
+async function loadOffers(force) {
+  if (!offDest) return;
+  const key = offKey(); if (!force && key === offState.key && offState.state !== 'idle') { renderOffers(); return; }
+  offAbort?.abort(); const ac = offAbort = new AbortController();
+  const p = provider();
+  offState = { key, state: p === 'none' ? 'none' : 'loading', offers: [], checkedAt: '', error: '' }; renderOffers();
+  if (p === 'none') return;
+  try {
+    let offers = [];
+    if (p === 'demo') offers = FX.offers(st.cur).filter(o => o.destAirport === offDest && K.originCodes(st).includes(o.originAirport) && o.dep === st.d1 && (!rt() || o.ret === st.d2));
+    else if (p === 'feed') {
+      const r = await fetch(PRICE_API + '/prices?' + feedQ({ dest: offDest }), { signal: ac.signal });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || 'http'), { code: j.error });
+      offers = (j.offers || []).map(f => ({ ...K.normalizeFeedOffer(f, st.cur), approx: !!j.approx }));
+    } else if (p === 'web') offers = await webOffers(ac.signal);
+    if (offKey() !== key) return;
+    offState = { key, state: 'ok', offers, checkedAt: new Date().toISOString(), error: '' };
+  } catch (e) {
+    if (e.name === 'AbortError' || offKey() !== key) return;
+    offState = { key, state: 'error', offers: [], checkedAt: '', error: e.code || e.message };
+  }
+  renderOffers();
+}
+async function webOffers(signal) {
+  const a = byCode[offDest], o = origin();
+  const j = await ask(`You are a careful flight fare researcher. Use web search. Never invent a price: only report fares you actually found on a page, with its https URL.
+Route: ${K.originCodes(st).join('/')} (${o.city}) to ${a.c} (${a.city}). Depart ${st.d1}${rt() ? ', return ' + st.d2 : ', one way'}. Cabin ${st.cab}. Currency ${st.cur}.
+Find up to 8 fares from different airlines or booking sites, for ONE ADULT. Say whether a checked bag is included only if the source says so.
+Reply with ONLY JSON: {"fares":[{"airline":"name","seller":"who sells it","price":123,"stops":0,"duration":"4h 30m","checkedBagIncluded":null,"sourceName":"site","sourceUrl":"https://..."}]}`, signal);
+  const dur = t => { const mm = String(t || '').match(/(\d+)\s*h(?:\D+(\d+))?/i); return mm ? (+mm[1]) * 60 + (+(mm[2] || 0)) : null; };
+  return (Array.isArray(j.fares) ? j.fares : []).filter(f => +f.price > 0 && K.httpsUrl(f.sourceUrl)).map(f => ({
+    source: 'web', seller: String(f.seller || f.sourceName || ''), channel: String(f.sourceName || 'web'), airline: String(f.airline || ''),
+    fare: { minor: K.toMinor(f.price, st.cur), basis: 'adult' }, bags: { included: f.checkedBagIncluded === true ? true : null, minor: null }, seats: { included: null, minor: null },
+    stops: Number.isFinite(+f.stops) ? +f.stops : null, durMin: dur(f.duration), link: K.httpsUrl(f.sourceUrl), itinerary: null, fareBundle: null
+  }));
+}
+const extrasCell = (x, req) => !req ? '<small>Not requested</small>' : x.included === true ? 'Included' : x.minor != null ? m(x.minor) : '<small>Unknown</small>';
+function renderOffers() {
+  if (!offDest) return;
+  const a = byCode[offDest], r = routeTo(a), t = tripObj(), p = provider();
+  $('offH').textContent = `Flight offers: ${origin().city} → ${a.city}`;
+  $('offSub').textContent = `${K.originCodes(st).join('/')} → ${a.c} · ${fmtD(st.d1)}${rt() ? ' – ' + fmtD(st.d2) : ', one way'} · ${K.partyText(party)} · ${st.bags} checked bag${st.bags == 1 ? '' : 's'}${st.seats ? ' · seat choice wanted' : ''}.`;
+  const req = { bags: +st.bags, seats: !!st.seats };
+  const alt = ['google', 'skyscanner', 'kayak', 'kiwi'].map(k => { const l = K.LINKS[k](r, t); return `<a href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.reenter.length ? 'You may need to re-enter: ' + l.reenter.join(', ') : 'Opens with your trip filled in')}">${{ google: 'Google Flights', skyscanner: 'Skyscanner', kayak: 'Kayak', kiwi: 'Kiwi.com' }[k]} ↗</a>`; }).join('');
+  const reenter = [...new Set(['google', 'skyscanner', 'kayak', 'kiwi'].flatMap(k => K.LINKS[k](r, t).reenter.map(x => `${x} on ${{ google: 'Google Flights', skyscanner: 'Skyscanner', kayak: 'Kayak', kiwi: 'Kiwi.com' }[k]}`)))];
+  const altBlock = `<div class="altw"><b>Check current price</b><div class="links">${alt}</div>${reenter.length ? `<small>These open with your route, dates and travellers. You may need to re-enter: ${esc(reenter.join('; '))}.</small>` : '<small>These open with your route, dates and travellers filled in.</small>'}</div>`;
+  let h = '';
+  if (offState.state === 'loading') h = '<div class="rec"><p class="fmsg"><span class="spin"></span>Checking offers…</p></div><div class="skel"></div><div class="skel"></div>';
+  else if (offState.state === 'none') h = `<p class="fmsg">No fare service is connected, so we can't list offers here. We won't show made-up prices.</p>`;
+  else if (offState.state === 'error') h = `<p class="fmsg">Prices are unavailable right now${offState.error === 'rate_limited' ? ' (too many requests)' : ''}. This doesn't mean there are no flights: use the searches below.</p>`;
+  else if (!offState.offers.length) h = p === 'demo' ? `<p class="fmsg">The demo only has fictional offers for Frankfurt → Larnaca on ${esc(fmtD(FX.dates[0]))} – ${esc(fmtD(FX.dates[1]))}, in EUR.</p>` : `<p class="fmsg">No recent fares were found for these dates. Flights may still exist: check the searches below.</p>`;
+  else {
+    const ranked = K.rankOffers(offState.offers, req), groups = K.groupOffers(ranked.map(x => x.o)), info = new Map(ranked.map(x => [x.o, x]));
+    const indicative = ranked.every(x => x.c.state === 'indicative');
+    h += indicative ? `<p class="fmsg"><span class="qs ind">Indicative</span> One-adult fares from ${esc(CAP[p].label)}${offState.checkedAt ? ', checked ' + timeStr(offState.checkedAt) : ''}${offState.offers.some(o => o.approx) ? '; some are for nearby dates' : ''}. They aren't prices for your family, and they're not grouped as identical flights because flight details aren't supplied. ${p === 'feed' ? 'Aviasales is a search channel: the actual seller is shown after you click.' : ''}</p>` : '';
+    for (const g of groups) {
+      const sellers = g.offers.map(o => info.get(o));
+      if (g.known) {
+        const segs = g.itinerary.segments.map(s => `${esc(s.carrier + s.number)} ${esc(s.from)} ${esc(s.dep.slice(11))} → ${esc(s.to)} ${esc((s.arr || '').slice(11))} (${esc(fmtD(s.dep.slice(0, 10)))})`).join(' · ');
+        h += `<div class="igroup"><h3 class="oh">Same flights, ${sellers.length} seller${sellers.length > 1 ? 's' : ''}</h3><p class="hint">${segs} · fare: ${esc(g.fareBundle || 'unknown')}${p === 'demo' ? ' · <b>fictional</b>' : ''}</p>
+        <div class="tablewrap"><table class="ftab"><thead><tr><th>Seller</th><th>Return fare for party</th><th>${req.bags} bag${req.bags == 1 ? '' : 's'}</th><th>Seats</th><th>Comparable total</th><th></th></tr></thead><tbody>
+        ${sellers.map(x => `<tr class="${x.badges.includes('Lowest among checked offers') ? 'cheap' : ''}"><td><b>${esc(x.o.seller)}</b>${x.badges.map(b => `<span class="tag ${b.startsWith('Lowest among') ? 'h' : ''}">${esc(b)}</span>`).join('')}</td><td>${m(x.o.fare.minor)}</td><td>${extrasCell(x.o.bags, req.bags > 0)}</td><td>${extrasCell(x.o.seats, req.seats)}</td><td class="p">${x.c.state === 'complete' ? m(x.c.total) : `<small>Incomplete: ${esc(x.c.reason)}</small>`}</td><td>${x.c.state === 'complete' ? `<button type="button" class="btn go" data-go-off="${esc(x.o.id)}">Continue</button>` : `<button type="button" class="btn swap" data-go-off="${esc(x.o.id)}">Check inclusions</button>`}</td></tr>`).join('')}
+        </tbody></table></div><p class="hint">Paying for seat selection doesn't guarantee seats together; it depends on what is free when you book.</p></div>`;
+      } else {
+        const x = sellers[0], o = x.o;
+        h += `<div class="offer"><div class="oa"><b>${esc(o.airline || 'Airline not stated')}</b><small>${o.channel ? 'via ' + esc(o.channel) : ''}${o.seller && o.seller !== o.channel ? ' · seller ' + esc(o.seller) : ''}${o.dep ? ' · ' + esc(fmtD(o.dep)) + (o.ret ? ' → ' + esc(fmtD(o.ret)) : '') : ''}</small>${x.badges.map(b => `<span class="tag">${esc(b)}</span>`).join('')}</div>
+          <div class="ot"><b>${o.stops === 0 ? 'Nonstop' : o.stops != null ? o.stops + ' stop' + (o.stops > 1 ? 's' : '') : 'Stops unknown'}</b><small>${o.durMin ? K.fmtDur(o.durMin) + ' outbound' : ''}</small></div>
+          <div class="op"><b>${m(o.fare.minor)}</b><small>per adult · indicative</small><small>Family total: not quoted · bags ${o.bags.included ? 'included' : 'unknown'}</small></div>
+          ${o.link ? `<a class="btn swap ob" href="${esc(o.link)}" target="_blank" rel="noopener">Check on ${esc(o.channel || 'site')} ↗</a>` : ''}</div>`;
+      }
+    }
+  }
+  $('offers').innerHTML = h + altBlock;
+}
+// Hand-off: refresh the offer where the provider supports it and show any change first.
+async function handoff(id) {
+  const o = offState.offers.find(x => x.id === id); if (!o) return;
+  const req = { bags: +st.bags, seats: !!st.seats }, before = K.comparable(o, req);
+  if (before.state !== 'complete') { $('rfH').textContent = 'Extras not priced'; $('rfP').textContent = `${o.seller} doesn't show the price of ${before.unknown.join(' and ')} for your request. Check them on the seller's site before you pay.`; $('rfOk').textContent = 'OK'; $('refreshDlg').showModal(); return; }
+  let after = before, fresh = o;
+  if (CAP[provider()].refresh && FX) { fresh = await FX.refresh(o); after = K.comparable(fresh, req); }
+  const changed = after.total !== before.total;
+  $('rfH').textContent = changed ? 'The price has changed' : 'Price confirmed';
+  $('rfP').textContent = changed ? `${o.seller}: was ${m(before.total)}, now ${m(after.total)} for your party, including requested extras. Do you want to continue?` : `${o.seller}: ${m(after.total)} for your party, including requested extras.`;
+  $('rfOk').textContent = 'Continue';
+  $('refreshDlg').onclose = () => {
+    if ($('refreshDlg').returnValue !== 'ok') return;
+    if (fresh.link) window.open(fresh.link, '_blank', 'noopener');
+    else $('offers').insertAdjacentHTML('afterbegin', '<p class="fmsg">Demo: there is no real booking site to open.</p>');
+    const i = offState.offers.indexOf(o); if (i >= 0) offState.offers[i] = fresh; renderOffers();
+  };
+  $('refreshDlg').showModal();
+}
+
+// ---------------- Directories (behind "More search options") ----------------
+function renderSites() {
+  const list = scored(), target = byCode[offDest] || (st.mode === 'direct' ? byCode[st.xa] : sortList(list, st.sort)[0]?.a);
+  if (!target) { $('sites').innerHTML = ''; return; }
+  const r = routeTo(target), t = tripObj();
+  $('cmpH').textContent = `Compare ${origin().c} → ${target.c} (${target.city}) on travel sites`;
+  $('cmpSub').textContent = 'Blue-bordered sites open with your search filled in; hover to see anything you must re-enter. The rest open their homepage.';
+  $('sites').innerHTML = K.SITES.map(([g, items]) => `<div class="grp">${esc(g)}</div><div class="sites">${items.map(([n, d, fn, home]) => {
+    const l = fn ? fn(r, t) : { url: 'https://www.' + home, reenter: null };
+    return `<a class="${fn ? 'deep' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(n)} ↗</b><small>${esc(d)}${fn ? (l.reenter.length ? ' · re-enter ' + esc(l.reenter.join(', ')) : ' · search filled in') : ''}</small></a>`;
+  }).join('')}</div>`).join('');
+}
+let alF = '';
+function renderAir() {
+  const q = $('aq').value.trim().toLowerCase();
+  const list = AIR.filter(a => (!alF || a.al === alF) && (!q || (a.n + ' ' + a.cn + ' ' + (ALN[a.al] || '') + ' ' + (CONT[a.ct] || '')).toLowerCase().includes(q)));
+  const home = list.filter(a => a.iso === st.oc), rest = list.filter(a => a.iso !== st.oc);
+  const card = a => `<a href="https://www.${esc(a.w)}" target="_blank" rel="noopener"><b>${esc(a.n)} ↗</b><small>${esc(a.cn)} · ${esc(a.w)}</small><span>${a.al ? `<span class="tag${a.al === 'L' ? ' lc' : ' h'}">${ALN[a.al]}</span>` : ''}</span></a>`;
+  const grp = (h, l) => l.length ? `<div class="grp">${esc(h)} (${l.length})</div><div class="airs">${l.map(card).join('')}</div>` : '';
+  $('airs').innerHTML = (grp('Based in ' + byIso[st.oc].name, home) + grp('Other airlines', rest)) || '<div class="empty">No airlines match.</div>';
+}
+function calc() {
+  const L = +$('cL').value, F = +$('cF').value, fb = +$('fB').value || 0, fs = +$('fS').value || 0, dirs = rt() ? 2 : 1, bags = +st.bags, seats = K.seatsOf(party);
+  if (!(L > 0 && F > 0)) { $('cOut').innerHTML = '<p class="sub" style="margin:0">Enter both fares for your whole party to compare.</p>'; return; }
+  const xb = bags * fb * dirs, xs = st.seats ? fs * seats * dirs : 0, lt = L + xb + xs, ft = F, mx = Math.max(lt, ft), diff = Math.abs(lt - ft);
+  const fmt = v => K.fmtMinor(K.toMinor(v.toFixed(2), st.cur), st.cur);
+  const missing = (bags && !fb) || (st.seats && !fs);
+  const verdict = missing ? 'Enter the low-cost bag and seat prices to compare fairly.' : diff / mx < .05 ? 'About the same price: full-service usually gives you more for it.' : lt < ft ? `Low-cost saves ${fmt(diff)} for your group.` : `Full-service is ${fmt(diff)} cheaper once extras are added.`;
+  const bar = (n, v, c, note) => `<div class="cbar"><div class="lbl"><span>${n}</span><b>${fmt(v)}</b></div><div class="trk"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${c}"></i></div><small>${note}</small></div>`;
+  $('cOut').innerHTML = `<div class="verdict">${esc(verdict)}</div>` + bar('Low-cost total', lt, 'var(--acc)', `Fare ${fmt(L)} + ${bags} bag${bags == 1 ? '' : 's'} ${fmt(xb)} + seats ${fmt(xs)}`) + bar('Full-service total', ft, 'var(--sky)', 'Fare as entered. Check that it includes the bags you need.');
+}
+
+// ---------------- Main render ----------------
+function renderResults() {
+  const list = scored();
+  renderDState(); renderShortlist(list); renderTrend(); renderCards(list); renderCompare(list);
+  if (offDest) renderOffers();
+  $('lede').textContent = provider() === 'feed' || provider() === 'demo' ? 'Discover destinations, see recent indicative fares, and open flight searches with your trip details.' : 'Discover destinations and open flight searches with your trip details.';
+  $('footNote').textContent = 'Flight times marked “estimate” are worked out from distance for a nonstop flight; they are not schedules. ' + (provider() === 'feed' ? 'Indicative fares are cached prices for one adult from Aviasales searches and can change at any time.' : 'No prices are stored in this page: each search link opens a live search on that site.');
+}
+function render() {
+  syncForm(); save(); renderPass(); renderSites(); renderAir(); calc();
+  renderResults();
+  clearTimeout(discTimer); discTimer = setTimeout(() => loadDiscovery(), 400);
+  if (offDest) { if (!destPool().some(a => a.c === offDest) && st.mode === 'discover') { offDest = ''; $('offerS').hidden = true; } else loadOffers(); }
+}
+
+// ---------------- Events ----------------
+for (const b of document.querySelectorAll('.entry-btn')) b.onclick = () => { st.mode = b.dataset.mode; if (st.mode === 'direct') st.exp = st.exp; render(); showStep(1, true); };
+$('prog').onclick = e => { const b = e.target.closest('button[data-go]'); if (b) showStep(+b.dataset.go, true); };
+$('wBack').onclick = () => showStep(step - 1, true);
+$('wNext').onclick = () => { if (step < NSTEP) showStep(step + 1, true); else { render(); loadDiscovery(); if (st.mode === 'direct' && st.xa) openOffers(st.xa); else scrollTo($('results')); } };
+for (const b of document.querySelectorAll('[data-edit]')) b.onclick = () => { showStep(+b.dataset.edit, true); scrollTo($('f')); };
+$('oc').onchange = e => { st.oc = e.target.value; st.cur = CURBY[st.oc] || st.cur; fillOA(); fillXA(); render(); };
+$('oa').onchange = e => { st.oa = e.target.value; st.near = []; fillOA(); fillXA(); render(); };
+$('near').onchange = () => { st.near = [...$('near').querySelectorAll('input:checked')].map(i => i.value); render(); };
+$('mCont').onclick = () => { if (st.rmode === 'cont') return; st.rmode = 'cont'; st.dc = byIso[st.dc]?.cont || 'EU'; fillDC(); render(); };
+$('mCountry').onclick = () => { if (st.rmode === 'country') return; st.rmode = 'country'; st.dc = C.find(c => c.cont === st.dc && c.iso !== st.oc)?.iso || 'ES'; fillDC(); render(); };
+$('dc').onchange = e => { st.dc = e.target.value; render(); };
+$('xc').onchange = e => { st.xc = e.target.value; st.xa = ''; fillXA(); render(); };
+$('xa').onchange = e => { st.xa = e.target.value; render(); };
+$('exp').onclick = e => { const b = e.target.closest('button[data-e]'); if (!b) return; const k = b.dataset.e;
+  if (k === 'mixed') st.exp = []; else st.exp = st.exp.includes(k) ? st.exp.filter(x => x !== k) : [...st.exp, k]; render(); };
+$('hol').onclick = e => { const b = e.target.closest('button[data-h]'); if (!b) return; const h = holidays().find(x => x[0] === b.dataset.h); st.hol = h[0]; st.d1 = K.ymd(h[2][0]); st.d2 = K.ymd(h[2][1]); st.trip = 'rt'; render(); };
+for (const k of ['trip', 'd1', 'd2', 'cab', 'maxh', 'sort']) $(k).onchange = e => { st[k] = e.target.value; if (k === 'd1' && rt() && st.d2 < st.d1) st.d2 = K.addDaysStr(st.d1, 7); if (k === 'd1' || k === 'd2') st.hol = ''; render(); };
+$('pax').onchange = e => { st.adults = +e.target.value; render(); };
+$('addKid').onclick = () => { st.kids = [...st.kids, { age: 6, seat: true }]; render(); $('kids').querySelector(`[data-k="${st.kids.length - 1}"]`)?.focus(); };
+$('kids').onchange = e => { const s = e.target.closest('select[data-k]'); if (!s) return; const i = +s.dataset.k; if (s.dataset.f === 'age') { st.kids[i].age = +s.value; st.kids[i].seat = st.kids[i].age >= 2 ? true : false; } else st.kids[i].seat = s.value === '1'; render(); };
+$('kids').onclick = e => { const b = e.target.closest('button[data-rm]'); if (!b) return; st.kids = st.kids.filter((_, i) => i !== +b.dataset.rm); render(); $('addKid').focus(); };
+$('bud').oninput = e => { st.bud = e.target.value; save(); renderPass(); renderResults(); };
+$('cur').onchange = e => { st.cur = e.target.value; render(); };
+for (const b of document.querySelectorAll('[data-scope]')) b.onclick = () => { st.scope = b.dataset.scope; render(); };
+$('prio').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; st.prio = b.dataset.p; st.sort = b.dataset.p; render(); };
+$('bags').onchange = e => { st.bags = +e.target.value; render(); };
+$('nonstop').onchange = e => { st.nonstop = e.target.checked; render(); };
+$('seats').onchange = e => { st.seats = e.target.checked; render(); };
+$('more').onclick = () => { showAll = !showAll; renderResults(); };
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-off]'); if (o) { openOffers(o.dataset.off); return; }
+  const g = e.target.closest('[data-go-off]'); if (g) { handoff(g.dataset.goOff); }
+});
+$('cards').onchange = e => { const c = e.target.closest('input[data-cmp]'); if (!c) return; c.checked ? cmp.add(c.dataset.cmp) : cmp.delete(c.dataset.cmp); renderResults(); };
+$('cmpGo').onclick = () => { $('cmpOut').dataset.open = '1'; renderResults(); scrollTo($('cmpOut')); };
+$('cmpClr').onclick = () => { cmp.clear(); delete $('cmpOut').dataset.open; renderResults(); };
+$('al').innerHTML = [['', 'All'], ...Object.entries(ALN)].map(([k, v]) => `<button type="button" data-k="${k}" aria-pressed="${k === ''}">${v}</button>`).join('');
+$('al').onclick = e => { const b = e.target.closest('button'); if (!b) return; alF = b.dataset.k; for (const x of $('al').children) x.setAttribute('aria-pressed', x === b); renderAir(); };
+$('aq').oninput = renderAir;
+for (const id of ['cL', 'cF', 'fB', 'fS']) $(id).addEventListener('input', calc);
+for (const l of document.querySelectorAll('.step legend')) l.tabIndex = -1;
+$('f').onsubmit = e => e.preventDefault();
+
+// ---------------- Affiliate tagging (settings in affiliates.js) ----------------
+const AFF = window.AFFILIATES || {};
+const affFor = h => { for (const k in AFF) if (h === k || h.endsWith('.' + k)) return AFF[k]; return null; };
+const affUrl = u => { try { const x = new URL(u), a = affFor(x.hostname); if (!a) return null; if (typeof a.wrap === 'string' && a.wrap.includes('{url}')) return a.wrap.replace('{url}', encodeURIComponent(u)); let ch = false; for (const [k, v] of Object.entries(a.params || {})) if (v) { x.searchParams.set(k, v); ch = true; } return ch ? x.href : null; } catch (e) { return null; } };
+const affOn = Object.values(AFF).some(a => (typeof a.wrap === 'string' && a.wrap.includes('{url}')) || Object.values(a.params || {}).some(Boolean));
+const tagLinks = () => { for (const a of document.querySelectorAll('a[target=_blank]:not([data-aff])')) { a.dataset.aff = '1'; const n = affUrl(a.href); if (n) { a.href = n; a.rel = 'sponsored noopener'; } } };
+$('affNote').hidden = false;
+if (affOn) new MutationObserver(tagLinks).observe(document.body, { childList: true, subtree: true });
+
+// ---------------- Start ----------------
+fillStatic(); syncParty(); if (!st.cur) st.cur = CURBY[st.oc] || 'EUR';
+fillOA(); fillDC(); fillXA(); showStep(0);
+const start = () => { render(); if (affOn) tagLinks(); };
+if (demoAllowed()) {
+  const s = document.createElement('script'); s.src = 'js/fixtures.js';
+  s.onload = () => { FX = window.FFFIX; $('demoBanner').hidden = false; $('demoBanner').textContent = 'DEMO MODE: ' + FX.label + ' Remove ?demo=1 to leave.'; if (st.cur !== 'EUR') st.cur = 'EUR'; if (FX.dates[0] >= K.ymd(today())) { st.d1 = FX.dates[0]; st.d2 = FX.dates[1]; st.trip = 'rt'; st.hol = ''; } start(); };
+  s.onerror = start; document.head.appendChild(s);
+} else start();
+
+// ---------------- Cookie consent + Travelpayouts Drive (public site only) ----------------
+const CK = 'ff-consent', DRIVE = 'https://emrldtp.com/NjE4Mjg4.js?t=618288';
+const onSite = PROD || /\.github\.io$/.test(location.hostname);
+const getC = () => { try { return localStorage.getItem(CK); } catch (e) { return null; } };
+const setC = v => { try { localStorage.setItem(CK, v); } catch (e) {} };
+let driveOn = false;
+const loadDrive = () => { if (driveOn) return; driveOn = true; const sc = document.createElement('script'); sc.async = true; sc.setAttribute('data-cmp-ab', '2'); sc.src = DRIVE; document.head.appendChild(sc); };
+if (onSite) {
+  $('ccOpen').hidden = false;
+  const c = getC(); if (c === 'yes') loadDrive(); else if (!c) $('cc').hidden = false;
+  $('ccYes').onclick = () => { setC('yes'); $('cc').hidden = true; loadDrive(); };
+  $('ccNo').onclick = () => { const was = driveOn; setC('no'); $('cc').hidden = true; if (was) location.reload(); };
+  $('ccOpen').onclick = () => { $('cc').hidden = false; $('ccYes').focus(); };
+}
+}
