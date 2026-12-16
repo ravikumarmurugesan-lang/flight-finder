@@ -65,3 +65,10 @@ test('missing token is an explicit not_configured state', async () => {
   const r = await worker.fetch(new Request('https://helper.test/prices?origins=FRA&d1=2026-12-23'), {}, {});
   assert.equal(r.status, 503);
 });
+
+test('the same fare returned for two origin queries is listed once', async () => {
+  _resetAirlines();
+  mockFetch(() => new Response(JSON.stringify({ success: true, data: [row('HHN', 'LCA', 105), row('FRA', 'LCA', 189)] })));
+  const j = await (await call('/prices?origins=FRA,HHN&dest=LCA&d1=2026-12-23&d2=2026-12-27&cur=eur')).json();
+  assert.deepEqual(j.offers.map(o => [o.originAirport, o.price]), [['HHN', 105], ['FRA', 189]]);
+});

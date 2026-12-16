@@ -15,10 +15,11 @@ const monthName = s => K.DAY.test(s || '') ? new Date(s + 'T00:00').toLocaleDate
 
 // ---------------- State ----------------
 const KEY = 'ff-state-v2';
-const DEF = { mode: 'discover', oc: 'DE', oa: 'FRA', near: [], rmode: 'cont', dc: 'EU', xc: 'CY', xa: 'LCA', exp: ['beach'], trip: 'rt', d1: addDays(30), d2: addDays(37), hol: '', adults: 2, kids: [], cab: 'economy', bud: '', scope: 'flights', cur: '', prio: 'value', bags: 0, maxh: '', nonstop: false, seats: false, sort: 'value' };
+const DEF = { mode: 'discover', oc: 'DE', oa: 'FRA', near: [], rmode: 'cont', dc: 'EU', xc: 'CY', xa: 'LCA', exp: ['beach'], trip: 'rt', d1: addDays(0), d2: addDays(7), hol: '', datesSet: false, adults: 2, kids: [], cab: 'economy', bud: '', scope: 'flights', cur: '', prio: 'value', bags: 0, maxh: '', nonstop: false, seats: false, sort: 'value' };
 let st = { ...DEF };
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') st = { ...st, ...s }; } catch (e) {}
-if (!K.DAY.test(st.d1) || st.d1 < K.ymd(today())) { st.d1 = addDays(30); st.d2 = addDays(37); st.hol = ''; }
+// Dates start from today unless the visitor picked their own (holiday chip or date field) and they are still ahead.
+if (!st.datesSet || !K.DAY.test(st.d1) || st.d1 < K.ymd(today())) { st.d1 = addDays(0); st.d2 = addDays(7); st.hol = ''; st.datesSet = false; }
 if (!byIso[st.oc]) st.oc = 'DE';
 // Only names-free trip details are stored (no personal data is collected at all).
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
@@ -589,8 +590,8 @@ $('xc').onchange = e => { st.xc = e.target.value; st.xa = ''; fillXA(); render()
 $('xa').onchange = e => { st.xa = e.target.value; render(); };
 $('exp').onclick = e => { const b = e.target.closest('button[data-e]'); if (!b) return; const k = b.dataset.e;
   if (k === 'mixed') st.exp = []; else st.exp = st.exp.includes(k) ? st.exp.filter(x => x !== k) : [...st.exp, k]; render(); };
-$('hol').onclick = e => { const b = e.target.closest('button[data-h]'); if (!b) return; const h = holidays().find(x => x[0] === b.dataset.h); st.hol = h[0]; st.d1 = K.ymd(h[2][0]); st.d2 = K.ymd(h[2][1]); st.trip = 'rt'; render(); };
-for (const k of ['trip', 'd1', 'd2', 'cab', 'maxh', 'sort']) $(k).onchange = e => { st[k] = e.target.value; if (k === 'd1' && rt() && st.d2 < st.d1) st.d2 = K.addDaysStr(st.d1, 7); if (k === 'd1' || k === 'd2') st.hol = ''; render(); };
+$('hol').onclick = e => { const b = e.target.closest('button[data-h]'); if (!b) return; const h = holidays().find(x => x[0] === b.dataset.h); st.hol = h[0]; st.datesSet = true; st.d1 = K.ymd(h[2][0]); st.d2 = K.ymd(h[2][1]); st.trip = 'rt'; render(); };
+for (const k of ['trip', 'd1', 'd2', 'cab', 'maxh', 'sort']) $(k).onchange = e => { st[k] = e.target.value; if (k === 'd1' && rt() && st.d2 < st.d1) st.d2 = K.addDaysStr(st.d1, 7); if (k === 'd1' || k === 'd2') { st.hol = ''; st.datesSet = true; } render(); };
 $('pax').onchange = e => { st.adults = +e.target.value; render(); };
 $('addKid').onclick = () => { st.kids = [...st.kids, { age: 6, seat: true }]; render(); $('kids').querySelector(`[data-k="${st.kids.length - 1}"]`)?.focus(); };
 $('kids').onchange = e => { const s = e.target.closest('select[data-k]'); if (!s) return; const i = +s.dataset.k; if (s.dataset.f === 'age') { st.kids[i].age = +s.value; st.kids[i].seat = st.kids[i].age >= 2 ? true : false; } else st.kids[i].seat = s.value === '1'; render(); };

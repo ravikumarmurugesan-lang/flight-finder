@@ -72,7 +72,12 @@ async function rowsFor(env, q, { d1, d2, sorting, dest }) {
     }
   }
   const destOk = r => !q.dests.length || q.dests.includes(r.destination_airport) || q.dests.includes(r.destination);
-  return all.filter(destOk);
+  // A city-code query (FRA) can return the same fares as an airport query (HHN): keep each fare once.
+  const seen = new Set();
+  return all.filter(destOk).filter(r => {
+    const k = [r.origin_airport || r.origin, r.destination_airport || r.destination, r.departure_at, r.return_at, r.airline, r.flight_number, r.price].join('|');
+    if (seen.has(k)) return false; seen.add(k); return true;
+  });
 }
 
 async function withMonthFallback(env, q, opts) {
