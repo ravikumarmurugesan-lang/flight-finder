@@ -159,3 +159,46 @@ test('unknown stops never display as nonstop', () => {
   assert.equal(core.numOrNull(0), 0); assert.equal(core.numOrNull('1'), 1);
   assert.equal(core.normalizeFeedOffer({ price: 100, stops: null }, 'EUR').stops, null);
 });
+
+// ---------- Season-aware matching and day plans ----------
+const places = require('../js/places.js');
+test('beach in December prefers places that are warm then, not summer-only beaches', () => {
+  const o = data.byCode.FRA;
+  const cands = data.ALL.filter(a => a.cont === 'EU' && a.iso !== 'DE' && core.km(o, a) >= 300).map(a => ({ a, distKm: core.km(o, a), estMin: core.estMinutes(core.km(o, a)), price: null }));
+  const sc = core.scoreCandidates(cands, { exp: ['beach'], month: 12, clim: data.CLIM });
+  const pick = core.pickShortlist(sc, { exp: ['beach'], month: 12 });
+  assert.ok(pick.length >= 1);
+  for (const p of pick) assert.ok(['TFS', 'LPA', 'ACE', 'FUE'].includes(p.c.a.c), p.c.a.c);
+  const nice = sc.find(c => c.a.c === 'NCE');
+  assert.equal(nice.match, 0);
+  assert.match(nice.issues[0], /Not beach weather in December/);
+  const julyNice = core.expMatch(data.byCode.NCE, ['beach'], { month: 7, clim: data.CLIM.NCE });
+  assert.equal(julyNice.score, 1);
+});
+test('warm, pool and snow use the month, and rainy seasons are flagged', () => {
+  assert.equal(core.expMatch(data.byCode.DXB, ['warm'], { month: 1, clim: data.CLIM.DXB }).score, 1);
+  assert.equal(core.expMatch(data.byCode.LHR, ['pool'], { month: 1, clim: data.CLIM.LHR }).score, 0);
+  assert.equal(core.expMatch(data.byCode.INN, ['snow'], { month: 1, clim: data.CLIM.INN }).score, 1);
+  assert.equal(core.expMatch(data.byCode.INN, ['snow'], { month: 7, clim: data.CLIM.INN }).score, 0);
+  const goa = core.expMatch(data.byCode.GOI, ['beach'], { month: 7, clim: data.CLIM.GOI });
+  assert.ok(goa.score < 1 && goa.issues.some(x => /rainy season/.test(x)));
+  for (const a of data.ALL) assert.ok(data.CLIM[a.c] && data.CLIM[a.c].hi.length === 12, a.c);
+});
+test('day plan: arrival and departure days, pacing for small children, no swimming in cool months', () => {
+  const kids = { adults: 2, kids: [{ age: 2, seat: true }, { age: 9, seat: true }] };
+  const r = core.buildAgenda({ acts: places.placeActs('TFS'), city: 'Tenerife', tags: 'bnp', nights: 7, rt: true, party: kids, exp: ['beach'], month: 12, clim: data.CLIM.TFS, start: '2026-12-23' });
+  assert.equal(r.days.length, 8);
+  assert.match(r.days[0].items[0].name, /Arrive/);
+  assert.match(r.days[7].items.at(-1).name, /fly home/);
+  assert.equal(r.days[7].date, '2026-12-30');
+  for (const d of r.days.slice(1, -1)) assert.ok(d.items.filter(i => i.when === 'Morning' || i.when === 'All day').length <= 1);
+  assert.ok(r.notes.some(n => /25 December/.test(n)));
+  const ids = r.days.flatMap(d => d.items.filter(i => i.q).map(i => i.name));
+  assert.equal(new Set(ids).size, ids.length, 'no activity repeats');
+  const cool = core.buildAgenda({ acts: places.placeActs('LCA'), city: 'Larnaca', tags: 'bs', nights: 4, rt: true, party: { adults: 2, kids: [] }, exp: [], month: 1, clim: data.CLIM.LCA, start: '2027-01-10' });
+  assert.ok(!cool.days.flatMap(d => d.items).some(i => /Nissi/.test(i.name)), 'swim-only beach left out in January');
+  const adults = cool.days[1].items.map(i => i.when);
+  assert.ok(adults.includes('Afternoon'));
+  const generic = core.buildAgenda({ acts: [], city: 'Perth', tags: 'b', nights: 3, rt: true, party: kids, exp: [], month: 1, clim: data.CLIM.PER });
+  assert.ok(generic.generic && generic.notes[0].includes("don't have notes"));
+});

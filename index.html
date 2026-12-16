@@ -3,16 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flight finder</title>
-<meta name="description" content="Find a holiday destination that fits your family and your budget, then open flight searches with your trip details filled in.">
+<title>Holiday Flight Finder: cheap family flights, last-minute deals and where's warm</title>
+<meta name="description" content="Find the best flight fare for your family holiday. See the cheapest recent fares from your airport, last-minute destinations, where it's warm each month, and a day-by-day plan, then compare booking sites with your trip filled in.">
+<link rel="canonical" href="https://holidayflightfinder.com/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Holiday Flight Finder"><meta property="og:title" content="Holiday Flight Finder: cheap family flights and where's warm"><meta property="og:description" content="Cheapest recent fares from your airport, last-minute ideas, destinations matched to the month's weather, and a day-by-day family plan."><meta property="og:url" content="https://holidayflightfinder.com/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/"},{"@type":"WebApplication","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/","applicationCategory":"TravelApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Family holiday flight finder: destinations matched to your trip type and the month's typical weather, indicative fares, booking-site comparison and a day-by-day plan."}]}</script>
 <meta name="claude:search" content="Family holiday flight finder: choose a departure airport, a region or exact destination, dates, travellers with children's ages, a budget and trip type. It shortlists destinations (best family fit, lowest checked fare, shortest journey), shows popular and cheapest destinations when a fare feed is connected, labels indicative prices honestly, compares seller offers for one itinerary, and links to booking sites with the trip filled in.">
-<script src="affiliates.js?v=202612160940"></script>
-<script src="js/data.js?v=202612160940"></script>
-<script src="js/core.js?v=202612160940"></script>
+<script src="affiliates.js?v=202612161255"></script>
+<script src="js/data.js?v=202612161255"></script>
+<script src="js/core.js?v=202612161255"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=202612160940">
-<link rel="stylesheet" href="css/shortlist.css?v=202612160940">
+<link rel="stylesheet" href="css/app.css?v=202612161255">
+<link rel="stylesheet" href="css/shortlist.css?v=202612161255">
 </head>
 <body>
 <div class="demo-banner" id="demoBanner" hidden role="status"></div>
@@ -168,7 +172,17 @@
  <section id="offerS" hidden>
   <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-violet)">🧾</span><span id="offH">Flight offers</span></h2>
   <p class="sub" id="offSub"></p>
+  <p class="offplan"><button type="button" class="btn swap" id="offPlan" data-plan="">Plan the days</button></p>
   <div id="offers"></div>
+ </section>
+
+ <section id="planS" hidden aria-live="polite">
+  <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-green)">🗓️</span><span id="planH">Your plan</span></h2>
+  <p class="sub" id="planSub"></p>
+  <ul class="plan-notes" id="planNotes"></ul>
+  <ol class="plan" id="plan"></ol>
+  <p class="plan-acts"><button type="button" class="btn swap" id="planPrint">Print or save as PDF</button> <button type="button" class="btn swap" id="planCopy">Copy plan</button> <span id="planMsg" class="hint" role="status"></span></p>
+  <p class="hint">A suggested plan from our notes on well-known places, matched to your travellers and the month's usual weather. Opening times, prices and seasonal closures change: check each place before you go.</p>
  </section>
 
  <section>
@@ -210,6 +224,10 @@
  </div>
  <p class="note" id="affNote" hidden>Some links on this page are affiliate links: if you book through them, this site may earn a small commission at no extra cost to you. It never changes the order of results. <a href="affiliate-disclosure.html">How this works</a>.</p>
  <p class="note" id="footNote"></p>
+ <section class="explore" aria-labelledby="exH">
+  <h2 id="exH" style="font-size:26px">Explore</h2>
+  <nav class="exlinks"><a href="/last-minute-flights.html">Last-minute flights</a><a href="/when/">Where's warm by month</a><a href="/destinations/">Destinations A–Z</a><a href="/best-flight-fares.html">How to find the best fare</a><a href="/cheap-flights-from/frankfurt.html">Cheap flights from Frankfurt</a><a href="/cheap-flights-from/munich.html">from Munich</a><a href="/cheap-flights-from/berlin.html">from Berlin</a><a href="/cheap-flights-from/london-heathrow.html">from London</a><a href="/when/december.html">Where's warm in December</a><a href="/when/january.html">in January</a><a href="/destinations/tenerife-south.html">Tenerife</a><a href="/destinations/gran-canaria.html">Gran Canaria</a><a href="/destinations/dubai.html">Dubai</a></nav>
+ </section>
  <footer><nav><a href="privacy.html">Privacy policy</a><a href="affiliate-disclosure.html">Affiliate disclosure</a><a href="mailto:contact@holidayflightfinder.com">Contact</a><button type="button" id="ccOpen" hidden>Cookie settings</button></nav><div>Prices and schedules belong to the airlines and booking sites. Always confirm the fare, bags and seats before you pay.</div></footer>
 </main>
 <div class="cc" id="cc" role="dialog" aria-labelledby="ccT" hidden>
@@ -223,6 +241,6 @@
   <div class="dlg-btns"><button value="cancel" class="btn swap">Go back</button><button value="ok" class="btn go" id="rfOk">Continue</button></div>
  </form>
 </dialog>
-<script src="js/app.js?v=202612160940"></script>
+<script src="js/app.js?v=202612161255"></script>
 </body>
 </html>

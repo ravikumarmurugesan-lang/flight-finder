@@ -78,3 +78,30 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
 .opts button{padding-inline-start:62px}
 .ftab.src td small{display:block;color:var(--mut);font-size:13px;font-weight:400;font-family:Barlow,sans-serif}.ftab.src td .btn{white-space:nowrap}
 @media(max-width:600px){.ftab.src thead{display:none}.ftab.src tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px;border-bottom:1px solid var(--line)}.ftab.src td{border:0;padding:0;font-size:14px}.ftab.src td.p{text-align:end;font-size:22px}.ftab.src td:last-child{grid-column:1/-1;margin-top:6px}.ftab.src td:last-child .btn{width:100%}.ftab.src tr.cheap{background:var(--t-teal)}}
+
+/* Season note on cards */
+.clim{white-space:nowrap}
+/* Day-by-day plan */
+.offplan{margin:4px 0 12px}
+.plan-notes{margin:6px 0 14px;padding-left:20px;color:var(--mut);font-size:14px}
+.plan{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.pday{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.pday h3{font-size:20px;margin-bottom:8px}
+.pday .dn{display:inline-block;background:var(--sky);color:#fff;border-radius:999px;padding:1px 10px;margin-right:6px;font-size:15px}
+.pday ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pit{display:grid;grid-template-columns:86px 1fr auto;gap:8px;align-items:baseline;font-size:15px}
+.pit .when{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.pit .what small{display:block;color:var(--mut);font-size:13px}
+.pit.rest .what,.pit.travel .what{color:var(--mut)}
+.pit.backup .when{color:#b26a00}
+.pit .map{font-size:13px;white-space:nowrap}
+.plan-acts{margin:14px 0 6px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media(max-width:520px){.pit{grid-template-columns:72px 1fr}.pit .map{grid-column:2}}
+@media print{
+  body.print-plan>*:not(main),body.print-plan main>*:not(#planS){display:none!important}
+  body.print-plan #planS{display:block!important}
+  body.print-plan .plan-acts,body.print-plan .pit .map{display:none}
+  body.print-plan .pday{break-inside:avoid;border-color:#999}
+  body.print-plan .plan{grid-template-columns:1fr 1fr}
+}
+.explore{margin-top:36px}.exlinks{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:8px}

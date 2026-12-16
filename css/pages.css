@@ -1,0 +1,52 @@
+:root{color-scheme:light dark;--bg:light-dark(#f4f8fc,#0a1626);--ink:light-dark(#0d1b2a,#e8f0f8);--mut:light-dark(#4b5d70,#9fb2c6);--sky:light-dark(#0a5bd3,#0b3f8f);--sky2:light-dark(#0848a8,#082f6b);--card:light-dark(#fff,#11223a);--line:light-dark(#d6e2ee,#24405f);--acc:#ff5a36;--ok:light-dark(#0b7a43,#5fd39a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Barlow,system-ui,sans-serif}
+a{color:var(--sky)}@media(prefers-color-scheme:dark){a{color:#8fb8ff}}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+header{background:linear-gradient(160deg,var(--sky),var(--sky2));color:#fff;padding:14px 0 28px}
+.top{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;font-size:15px}
+.top a{color:#d6e6ff;text-decoration:none}.top a:hover{text-decoration:underline}
+.top .brand{color:#fff;font:700 22px "Barlow Condensed",Barlow,sans-serif;margin-right:auto}
+.crumbs{font-size:14px;color:#d6e6ff;margin-top:14px}.crumbs a{color:#d6e6ff}
+h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",Barlow,sans-serif;margin:8px 0 0}
+header p{color:#e3eeff;max-width:70ch;margin:10px 0 0}
+h2{font:700 28px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:36px 0 8px}
+h3{font:700 20px/1.15 "Barlow Condensed",Barlow,sans-serif;margin:0 0 6px}
+main{padding:12px 0 48px}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 0}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font:600 16px Barlow,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.btn.go{background:var(--acc);color:#fff}.btn.alt{background:#fff;color:#0a3f94}
+main .btn.alt{border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.note{color:var(--mut);font-size:15px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.clim td,.clim th{text-align:center}.clim td:first-child,.clim th:first-child{text-align:left}
+.yes{color:var(--ok);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card p{margin:4px 0;font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--mut)}
+ul.acts{padding-left:20px}ul.acts li{margin:4px 0}
+.plan{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.plan li.d{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px}
+.plan b{display:block;font:700 18px "Barlow Condensed",Barlow,sans-serif}
+.plan span{display:block}
+.links{columns:3 200px;padding-left:18px}.links li{margin:3px 0}
+.live{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
+.live label{font-weight:600;font-size:15px;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+.live select{font:16px Barlow,sans-serif;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.live .res{margin-top:12px}
+.qs{display:inline-block;font-size:12px;font-weight:600;text-transform:uppercase;border-radius:6px;padding:1px 8px;background:light-dark(#e6f4ff,#123a62)}
+footer{border-top:1.5px solid var(--line);padding:16px 0 40px;font-size:15px;color:var(--mut)}
+footer a{margin-inline-end:16px}
+@media(max-width:600px){th,td{padding:6px}}
+@media(max-width:600px){
+  .live table,.live tbody,.live tr,.live td{display:block;white-space:normal}
+  .live thead{display:none}
+  .live tr{padding:10px 4px;border-bottom:1px solid var(--line)}
+  .live td{border:0;padding:2px 6px}
+  .live td[data-l]::before{content:attr(data-l) ": ";color:var(--mut);font-size:13px}
+}

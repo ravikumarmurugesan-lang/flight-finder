@@ -1,7 +1,7 @@
 // Holiday Flight Finder UI. Pure logic lives in core.js; reference data in data.js.
 {
 const D = window.FFDATA, K = window.FFCORE;
-const { CONT, C, byIso, ALL, byCode, CITY, CURS, CURBY, AIR, ALN, EXPERIENCES } = D;
+const { CLIM, CONT, C, byIso, ALL, byCode, CITY, CURS, CURBY, AIR, ALN, EXPERIENCES } = D;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,6 +20,18 @@ let st = { ...DEF };
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') st = { ...st, ...s }; } catch (e) {}
 // Dates start from today unless the visitor picked their own (holiday chip or date field) and they are still ahead.
 if (!st.datesSet || !K.DAY.test(st.d1) || st.d1 < K.ymd(today())) { st.d1 = addDays(0); st.d2 = addDays(7); st.hol = ''; st.datesSet = false; }
+// Deep links from the guide pages, e.g. ?from=FRA&to=LCA&plan=1 or ?region=EU&exp=beach&d1=2027-01-10
+const QP = new URLSearchParams(location.search);
+const DEEP = ['from', 'to', 'region', 'exp', 'd1'].some(k => QP.has(k));
+(() => {
+  const up = k => (QP.get(k) || '').toUpperCase(), f = up('from'), t = up('to'), r = up('region'), d1 = QP.get('d1') || '', d2 = QP.get('d2') || '';
+  if (byCode[f] && f !== 'HHN') { st.oa = f; st.oc = byCode[f].iso; st.near = []; st.cur = CURBY[st.oc] || st.cur; }
+  if (byCode[t] && t !== st.oa) { st.mode = 'direct'; st.xa = t; st.xc = byCode[t].iso; }
+  else if (CONT[r]) { st.mode = 'discover'; st.rmode = 'cont'; st.dc = r; }
+  else if (byIso[r]) { st.mode = 'discover'; st.rmode = 'country'; st.dc = r; }
+  if (QP.has('exp')) st.exp = QP.get('exp').split(',').filter(x => EXPERIENCES.some(y => y[0] === x && y[2] !== ''));
+  if (K.DAY.test(d1) && d1 >= K.ymd(today())) { st.d1 = d1; st.hol = ''; st.datesSet = true; st.trip = 'rt'; st.d2 = K.DAY.test(d2) && d2 > d1 ? d2 : K.addDaysStr(d1, 7); }
+})();
 if (!byIso[st.oc]) st.oc = 'DE';
 // Only names-free trip details are stored (no personal data is collected at all).
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
@@ -180,8 +192,7 @@ function syncForm() {
   $('discW').hidden = st.mode !== 'discover'; $('dirW').hidden = st.mode !== 'direct';
   $('l2').textContent = st.mode === 'discover' ? 'Where would you like to go?' : 'Where are you going?';
   for (const b of $('exp').children) b.setAttribute('aria-pressed', st.exp.includes(b.dataset.e));
-  const unc = st.exp.filter(e => e === 'warm' || e === 'pool');
-  $('expNote').textContent = unc.length ? `We can't check ${unc.map(e => e === 'warm' ? 'weather' : 'pools').join(' or ')} yet, so ${unc.length > 1 ? 'those choices aren’t' : 'that choice isn’t'} used to rank places. Each card links to typical weather for your month.` : 'Trip types are our editorial description of each place, not a guarantee.';
+  $('expNote').textContent = `Places are matched to your travel month (${K.MONTHS[travelMonth() - 1]}): beach, pool and warm-weather picks need typical warm days then, snow picks need winter. Weather is a long-term average, not a forecast.`;
   for (const b of document.querySelectorAll('[data-scope]')) b.setAttribute('aria-checked', b.dataset.scope === st.scope);
   for (const b of $('prio').children) b.setAttribute('aria-checked', b.dataset.p === st.prio);
   $('d2L').style.display = rt() ? '' : 'none'; $('d1').min = K.ymd(today()); $('d2').min = st.d1;
@@ -243,7 +254,10 @@ function candidates() {
   const o = origin();
   return destPool().map(a => { const d = K.km(o, a); return { a, distKm: d, estMin: K.estMinutes(d), price: priceFor(a) }; });
 }
-const prefs = () => ({ exp: st.exp, nonstop: st.nonstop, maxMin: st.maxh ? +st.maxh * 60 : null });
+const travelMonth = () => K.DAY.test(st.d1 || '') ? +st.d1.slice(5, 7) : new Date().getMonth() + 1;
+const prefs = () => ({ exp: st.exp, nonstop: st.nonstop, maxMin: st.maxh ? +st.maxh * 60 : null, month: travelMonth(), clim: CLIM });
+const typHi = a => CLIM[a.c] ? CLIM[a.c].hi[travelMonth() - 1] : null;
+const climText = a => { const h = typHi(a); return h == null ? '' : `typically ${h}°C in ${K.MONTHS[travelMonth() - 1]}${CLIM[a.c].wet.includes(travelMonth()) ? ', rainy season' : ''}`; };
 const scored = () => K.scoreCandidates(candidates(), prefs());
 const roughFamily = c => c.price ? c.price.perAdultMinor * K.seatsOf(party) : null;
 const budgetOf = c => K.budgetCheck({ budgetMinor: budgetMinor(), scope: st.scope, familyTotal: null, roughEstimate: roughFamily(c) });
@@ -264,7 +278,7 @@ function compromise(c) {
 
 // ---------------- Rendering helpers ----------------
 const m = v => K.fmtMinor(v, st.cur);
-const TAGN = { b: 'Beach', c: 'City break', s: 'Sightseeing', n: 'Nature' };
+const TAGN = { b: 'Beach', c: 'City break', s: 'Sightseeing', n: 'Nature', p: 'Theme parks', w: 'Snow & winter' };
 const tagsText = a => [...(a.tags || '')].map(t => TAGN[t]).filter(Boolean).join(' · ');
 const weatherUrl = a => 'https://www.google.com/search?q=' + encodeURIComponent(`${a.city} average weather ${monthName(st.d1)}`);
 function priceBlock(c, big) {
@@ -288,23 +302,23 @@ function recCard({ c, badges }) {
   return `<article class="rcard">
     <div class="rtop">${badges.map(b => `<span class="badge">${esc(badgeFor(b, c))}</span>`).join('')}</div>
     <h3>${esc(a.city)} <span class="code">${K.originCodes(st)[0]} → ${a.c}</span></h3>
-    <p class="hint">${esc(a.country)}${tagsText(a) ? ' · ' + esc(tagsText(a)) : ''} · ${esc(fmtD(st.d1))}${rt() ? ' – ' + esc(fmtD(st.d2)) + ' · ' + K.nightsBetween(st.d1, st.d2) + ' nights' : ''}</p>
+    <p class="hint">${esc(a.country)}${tagsText(a) ? ' · ' + esc(tagsText(a)) : ''}${climText(a) ? ' · <span class="clim">' + esc(climText(a)) + '</span>' : ''} · ${esc(fmtD(st.d1))}${rt() ? ' – ' + esc(fmtD(st.d2)) + ' · ' + K.nightsBetween(st.d1, st.d2) + ' nights' : ''}</p>
     ${priceBlock(c, true)}
     <ul class="why">${c.factors.slice(0, 3).map(f => `<li>${esc(f)}</li>`).join('')}</ul>
     <p class="comp"><b>Compromise:</b> ${esc(compromise(c))}</p>
-    <div class="acts"><button type="button" class="btn go" data-off="${a.c}">Compare flight offers</button><a class="wx" href="${esc(weatherUrl(a))}" target="_blank" rel="noopener">Typical ${esc(monthName(st.d1))} weather ↗</a></div>
+    <div class="acts"><button type="button" class="btn go" data-off="${a.c}">Compare flight offers</button><button type="button" class="btn swap" data-plan="${a.c}">Plan the days</button><a class="wx" href="${esc(weatherUrl(a))}" target="_blank" rel="noopener">Typical ${esc(monthName(st.d1))} weather ↗</a></div>
   </article>`;
 }
 function destCard(c) {
   const a = c.a, on = cmp.has(a.c);
   return `<article class="dcard">
     <div class="dtop"><h3>${esc(a.city)} <span class="code">${a.c}</span></h3><label class="chk sm"><input type="checkbox" data-cmp="${a.c}" ${on ? 'checked' : ''} ${!on && cmp.size >= 3 ? 'disabled' : ''}> Compare</label></div>
-    <p class="hint">${esc(a.country)}${tagsText(a) ? ' · ' + esc(tagsText(a)) : ''}</p>
+    <p class="hint">${esc(a.country)}${tagsText(a) ? ' · ' + esc(tagsText(a)) : ''}${climText(a) ? ' · <span class="clim">' + esc(climText(a)) + '</span>' : ''}</p>
     ${priceBlock(c)}
     <p class="jt">${esc(journeyText(c))}</p>
     <p class="reason"><b>Why:</b> ${esc(c.factors[0] || '')}</p>
     <p class="comp"><b>Compromise:</b> ${esc(compromise(c))}</p>
-    <div class="acts"><button type="button" class="btn go" data-off="${a.c}">Compare flight offers</button><a class="wx" href="${esc(weatherUrl(a))}" target="_blank" rel="noopener">Weather ↗</a></div>
+    <div class="acts"><button type="button" class="btn go" data-off="${a.c}">Compare flight offers</button><button type="button" class="btn swap" data-plan="${a.c}">Plan the days</button></div>
   </article>`;
 }
 
@@ -456,6 +470,7 @@ function renderOffers() {
   if (!offDest) return;
   const a = byCode[offDest], r = routeTo(a), t = tripObj(), p = offerProvider();
   $('offH').textContent = `Flight offers: ${origin().city} → ${a.city}`;
+  $('offPlan').dataset.plan = a.c; $('offPlan').textContent = `Plan the days in ${a.city}`;
   $('offSub').textContent = `${K.originCodes(st).join('/')} → ${a.c} · ${fmtD(st.d1)}${rt() ? ' – ' + fmtD(st.d2) : ', one way'} · ${K.partyText(party)} · ${st.bags} checked bag${st.bags == 1 ? '' : 's'}${st.seats ? ' · seat choice wanted' : ''}.`;
   const req = { bags: +st.bags, seats: !!st.seats };
   const pricedLabels = new Set((offState.offers || []).map(o => (K.siteLink(o.channel, o.link, r, t) || {}).label));
@@ -572,7 +587,40 @@ function render() {
   clearTimeout(discTimer); discTimer = setTimeout(() => loadDiscovery(), 400);
   if (st.mode === 'direct' && st.xa && byCode[st.xa] && offerProvider() !== 'none' && offDest !== st.xa) { offDest = st.xa; $('offerS').hidden = false; }
   if (offDest) { if (!destPool().some(a => a.c === offDest) && st.mode === 'discover') { offDest = ''; $('offerS').hidden = true; } else { renderOffers(); queueOffers(); } }
+  if (planDest && typeof renderPlan === 'function') renderPlan();
 }
+
+
+// ---------------- Day-by-day plan ----------------
+const VER = ((document.currentScript && document.currentScript.src) || '').split('?')[1] || '';
+let planDest = '', placesP = null;
+const loadPlaces = () => placesP || (placesP = new Promise(res => {
+  if (window.FFPLACES) return res(window.FFPLACES);
+  const s = document.createElement('script'); s.src = 'js/places.js' + (VER ? '?' + VER : '');
+  s.onload = () => res(window.FFPLACES); s.onerror = () => { placesP = null; res(null); }; document.head.appendChild(s);
+}));
+const mapUrl = (name, a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name}, ${a.city}, ${a.country}`);
+async function openPlan(code) {
+  planDest = code; $('planS').hidden = false; $('plan').innerHTML = '<li class="skel"></li>';
+  await loadPlaces(); renderPlan(); scrollTo($('planS'));
+}
+function planData() {
+  const a = byCode[planDest]; if (!a) return null;
+  const P = window.FFPLACES;
+  return { a, r: K.buildAgenda({ acts: P ? P.placeActs(a.c) : [], city: a.city, tags: a.tags, nights: rt() ? K.nightsBetween(st.d1, st.d2) : 4, rt: rt(), party, exp: st.mode === 'discover' ? st.exp : [], month: travelMonth(), clim: CLIM[a.c], start: st.d1 }) };
+}
+function renderPlan() {
+  const d = planData(); if (!d) { $('planS').hidden = true; return; }
+  const { a, r } = d, nights = rt() ? K.nightsBetween(st.d1, st.d2) : 0;
+  $('planH').textContent = `${rt() ? nights + '-night' : 'First days'} plan for ${a.city}`;
+  $('planSub').textContent = `${K.partyText(party)} · ${fmtD(st.d1)}${rt() ? ' – ' + fmtD(st.d2) : ''}${climText(a) ? ' · ' + climText(a) : ''}.`;
+  $('planNotes').innerHTML = r.notes.map(n => `<li>${esc(n)}</li>`).join('');
+  $('plan').innerHTML = r.days.map(day => `<li class="pday"><h3><span class="dn">Day ${day.n}</span> ${esc(fmtD(day.date))}</h3><ul>${day.items.map(it => `<li class="pit ${it.kind || 'act'}"><span class="when">${esc(it.when)}</span><span class="what">${esc(it.name)}${it.note ? ` <small>${esc(it.note)}</small>` : ''}</span>${it.q ? `<a class="map" href="${esc(mapUrl(it.q, a))}" target="_blank" rel="noopener" aria-label="${esc(it.name)} on Google Maps">Map ↗</a>` : ''}</li>`).join('')}</ul></li>`).join('');
+}
+const planText = () => { const d = planData(); if (!d) return ''; return [$('planH').textContent, $('planSub').textContent, '', ...d.r.days.flatMap(day => [`Day ${day.n} (${fmtD(day.date)})`, ...day.items.map(i => `  ${i.when}: ${i.name}${i.note ? ' (' + i.note + ')' : ''}`)]), '', ...d.r.notes, 'Made with holidayflightfinder.com: check opening times before you go.'].join('\n'); };
+$('planPrint').onclick = () => { document.body.classList.add('print-plan'); window.print(); setTimeout(() => document.body.classList.remove('print-plan'), 500); };
+$('planCopy').onclick = async () => { try { await navigator.clipboard.writeText(planText()); $('planMsg').textContent = 'Copied.'; } catch (e) { $('planMsg').textContent = 'Copy is blocked here: select the plan and copy it instead.'; } };
+window.addEventListener('afterprint', () => document.body.classList.remove('print-plan'));
 
 // ---------------- Events ----------------
 for (const b of document.querySelectorAll('.entry-btn')) b.onclick = () => { st.mode = b.dataset.mode; if (st.mode === 'direct') st.exp = st.exp; render(); showStep(1, true); };
@@ -605,6 +653,7 @@ $('nonstop').onchange = e => { st.nonstop = e.target.checked; render(); };
 $('seats').onchange = e => { st.seats = e.target.checked; render(); };
 $('more').onclick = () => { showAll = !showAll; renderResults(); };
 document.addEventListener('click', e => {
+  const pl = e.target.closest('[data-plan]'); if (pl && pl.dataset.plan) { openPlan(pl.dataset.plan); return; }
   const o = e.target.closest('[data-off]'); if (o) { openOffers(o.dataset.off); return; }
   const g = e.target.closest('[data-go-off]'); if (g) { handoff(g.dataset.goOff); }
 });
@@ -636,6 +685,10 @@ if (demoAllowed()) {
   s.onload = () => { FX = window.FFFIX; $('demoBanner').hidden = false; $('demoBanner').textContent = 'DEMO MODE: ' + FX.label + ' Remove ?demo=1 to leave.'; if (st.cur !== 'EUR') st.cur = 'EUR'; if (FX.dates[0] >= K.ymd(today())) { st.d1 = FX.dates[0]; st.d2 = FX.dates[1]; st.trip = 'rt'; st.hol = ''; } start(); };
   s.onerror = start; document.head.appendChild(s);
 } else start();
+if (DEEP) setTimeout(() => {
+  if (st.mode === 'direct' && byCode[st.xa]) { if (QP.get('plan') === '1') openPlan(st.xa); else openOffers(st.xa); }
+  else scrollTo($('results'));
+}, 50);
 
 // ---------------- Cookie consent + Travelpayouts Drive (public site only) ----------------
 const CK = 'ff-consent', DRIVE = 'https://emrldtp.com/NjE4Mjg4.js?t=618288';

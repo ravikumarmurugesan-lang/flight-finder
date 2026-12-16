@@ -163,31 +163,70 @@ function budgetCheck({ budgetMinor, scope, familyTotal, roughEstimate }) {
 // ---------- Destination ranking ----------
 // cand: { a (airport), distKm, estMin, tags, price: { perAdultMinor, state, stops, durMin } | null }
 // prefs: { exp: ['beach',...], nonstop: bool, maxMin: n|null, budget: {...} }
-const EXP_TAG = { beach: 'b', city: 'c', sights: 's', nature: 'n' };
-function expMatch(tags, exp) {
-  const want = (exp || []).map(e => EXP_TAG[e]).filter(Boolean);
-  if (!want.length) return { score: 0, hits: [] };
-  const hits = want.filter(t => (tags || '').includes(t));
-  return { score: hits.length / want.length, hits };
+const EXP_TAG = { beach: 'b', city: 'c', sights: 's', nature: 'n', parks: 'p', snow: 'w' };
+const EXP_NAME = { beach: 'beach', city: 'city break', sights: 'sightseeing', nature: 'nature', parks: 'theme parks', snow: 'snow', warm: 'warm weather', pool: 'pool weather' };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// How well a place suits each chosen trip type in the travel month.
+// a: airport ({ tags, c }) or a tags string. ctx: { month: 1-12, clim: { hi: [12], wet: [months] } | null }.
+// Weather uses climate averages (what a month is usually like), never a forecast.
+function expMatch(a, exp, ctx) {
+  const tags = typeof a === 'string' ? a : (a && a.tags) || '';
+  const want = (exp || []).filter(e => EXP_NAME[e]);
+  const out = { score: 0, hits: [], notes: [], issues: [] };
+  if (!want.length) return out;
+  const mo = ctx && ctx.month, cl = ctx && ctx.clim, hi = cl && mo ? cl.hi[mo - 1] : null, wet = !!(cl && mo && cl.wet.includes(mo));
+  const M = mo ? MONTHS[mo - 1] : '', t = hi != null ? `typically ${hi}°C in ${M}` : '';
+  let sum = 0;
+  for (const e of want) {
+    let v = 0;
+    if (e === 'warm' || e === 'pool') {
+      if (hi == null) v = 0;
+      else if (hi >= 24) { v = 1; out.notes.push(`Warm: ${t}`); }
+      else if (hi >= (e === 'pool' ? 21 : 20)) { v = e === 'pool' ? 0.4 : 0.5; out.issues.push(e === 'pool' ? `Only ${hi}°C in ${M}: look for a heated pool` : `Mild rather than warm: ${t}`); }
+      else out.issues.push(`Not warm in ${M}: ${t}`);
+    } else if (!tags.includes(EXP_TAG[e])) v = 0;
+    else if (e === 'beach') {
+      if (hi == null || hi >= 26) { v = 1; if (t) out.notes.push(`Beach weather: ${t}`); }
+      else if (hi >= 22) { v = 0.75; out.notes.push(`Warm enough for the beach: ${t} (the sea can feel cool)`); }
+      else if (hi >= 19) { v = 0.3; out.issues.push(`Mild in ${M} (${hi}°C): beach walks rather than swimming`); }
+      else { v = 0; out.issues.push(`Not beach weather in ${M}: ${t}`); }
+    } else if (e === 'snow') {
+      if (hi == null || hi <= 6) { v = 1; if (t) out.notes.push(`Winter season: ${t}`); }
+      else if (hi <= 10) { v = 0.4; out.issues.push(`Snow is likely only in the mountains in ${M}`); }
+      else { v = 0; out.issues.push(`No snow season in ${M}: ${t}`); }
+    } else if (e === 'parks') {
+      v = 1; if (hi != null && hi <= 5) { v = 0.8; out.issues.push(`Cold in ${M}: outdoor parks may open shorter hours`); }
+    } else {
+      v = 1; if (hi != null && hi >= 36) { v = 0.7; out.issues.push(`Very hot for walking around in ${M} (${hi}°C)`); }
+    }
+    if (v > 0 && wet) v *= e === 'nature' || e === 'beach' ? 0.6 : 0.8;
+    if (v >= 0.5) out.hits.push(EXP_NAME[e]);
+    sum += v;
+  }
+  if (wet) out.issues.push(`${M} is in the rainy season here`);
+  out.score = sum / want.length;
+  return out;
 }
 function scoreCandidates(cands, prefs) {
   const priced = cands.filter(c => c.price && c.price.perAdultMinor != null);
   const minP = priced.length ? Math.min(...priced.map(c => c.price.perAdultMinor)) : null;
   const minT = Math.min(...cands.map(c => (c.price && c.price.durMin) || c.estMin));
   return cands.map(c => {
-    const m = expMatch(c.a.tags, prefs.exp), factors = [], issues = [];
+    const m = expMatch(c.a, prefs.exp, { month: prefs.month, clim: c.clim || (prefs.clim && prefs.clim[c.a.c]) }), factors = [], issues = [];
     const t = (c.price && c.price.durMin) || c.estMin, actualTime = !!(c.price && c.price.durMin);
     const stops = c.price ? c.price.stops : null;
     let s = 0;
-    s += m.score * 40; if (m.hits.length) factors.push('Matches: ' + m.hits.map(h => ({ b: 'beach', c: 'city break', s: 'sightseeing', n: 'nature' })[h]).join(', '));
-    else if ((prefs.exp || []).some(e => EXP_TAG[e])) issues.push('Not known for the trip type you chose');
+    s += m.score * 60; if ((prefs.exp || []).some(e => EXP_NAME[e]) && m.score === 0) s -= 20;
+    if (m.hits.length) factors.push('Matches: ' + m.hits.join(', '));
+    else if ((prefs.exp || []).some(e => EXP_NAME[e])) issues.push(m.issues[0] || 'Not known for the trip type you chose');
+    factors.push(...m.notes.slice(0, 1)); issues.push(...m.issues.filter(x => !issues.includes(x)));
     s += 25 * (minT / t);
     if (prefs.nonstop) { if (stops === 0) { s += 10; factors.push('Nonstop on the checked fare'); } else if (stops == null) issues.push('Nonstop not confirmed'); else issues.push(stops + ' stop' + (stops > 1 ? 's' : '') + ' on the checked fare'); }
     else if (stops != null) s += stops === 0 ? 8 : stops === 1 ? 3 : 0;
     if (c.price && c.price.perAdultMinor != null && minP) { s += 25 * (minP / c.price.perAdultMinor); }
     if (prefs.maxMin && t > prefs.maxMin) issues.push((actualTime ? 'Journey ' : 'Estimated flight ') + fmtDur(t) + ' is over your limit');
     factors.push((actualTime ? 'Journey ' : 'About ') + fmtDur(t) + (actualTime ? '' : ' nonstop flying (distance estimate)'));
-    return { ...c, fitScore: Math.round(s), factors, issues, time: t, actualTime, stops };
+    return { ...c, fitScore: Math.round(s), match: m.score, factors, issues, time: t, actualTime, stops };
   });
 }
 // Pick up to three recommendations; one destination that wins several categories gets one card with several badges.
@@ -195,8 +234,9 @@ function pickShortlist(scored, prefs) {
   const ok = scored.filter(c => !(prefs.maxMin && c.time > prefs.maxMin) && !(prefs.nonstop && c.stops != null && c.stops > 0));
   let pool = ok.length ? ok : scored;
   // Keep every pick inside the trip type the family asked for, when any destination matches it.
-  const matching = pool.filter(c => expMatch(c.a.tags, prefs.exp).score > 0);
-  if (matching.length) pool = matching;
+  // Prefer places that suit the trip type in the travel month; fall back to partial matches.
+  const good = pool.filter(c => c.match >= 0.5), some = pool.filter(c => c.match > 0.25);
+  if (good.length) pool = good; else if (some.length) pool = some;
   const out = [];
   const add = (c, badge) => { if (!c) return; const ex = out.find(x => x.c.a.c === c.a.c); if (ex) ex.badges.push(badge); else out.push({ c, badges: [badge] }); };
   add([...pool].sort((a, b) => b.fitScore - a.fitScore)[0], 'fit');
@@ -205,6 +245,72 @@ function pickShortlist(scored, prefs) {
   const timed = pool.filter(c => !prefs.nonstop || c.stops === 0);
   add([...timed].sort((a, b) => a.time - b.time)[0], 'fast');
   return out;
+}
+
+// ---------- Day-by-day plan ----------
+// Builds a suggested plan from editorial activity notes (see places.js), the travellers, the trip
+// types chosen and the month's typical weather. A plan is a starting point, never a booking.
+const EXP_FLAG = { beach: 'b', sights: 's', city: 'c', nature: 'n', parks: 'p', snow: 'w', warm: 'o', pool: 'o' };
+const GENERIC = { b: 'Beach time~bok', s: 'Old town and the main sights~sk', c: 'Markets and local food~ce', n: 'Nature trip nearby~nd', p: 'Theme park, zoo or aquarium~pkd', w: 'Snow day (sledging, skiing or a cable car)~wkd' };
+function genericActs(tags) {
+  const l = [...(tags || 'sc')].map(t => GENERIC[t]).filter(Boolean).concat(['A museum or indoor attraction~sik', 'Walk a different neighbourhood~c']);
+  return l.map((x, i) => { const [name, f] = x.split('~'); return { id: 'g' + i, name, f }; });
+}
+function buildAgenda(o) {
+  const party = o.party || { adults: 2, kids: [] };
+  const kids = party.kids || [], family = kids.length > 0, little = kids.some(k => k.age < 6);
+  const hi = o.clim && o.month ? o.clim.hi[o.month - 1] : null, wet = !!(o.clim && o.month && o.clim.wet.includes(o.month));
+  const cold = hi != null && hi < 8, swim = hi == null || hi >= 22, beachy = (o.tags || '').includes('b') && swim;
+  const generic = !(o.acts && o.acts.length);
+  const want = new Set((o.exp || []).map(e => EXP_FLAG[e]).filter(Boolean));
+  const has = (a, f) => a.f.includes(f);
+  let pool = (generic ? genericActs(o.tags) : o.acts).filter(a =>
+    !(has(a, 'o') && !swim) &&
+    !(has(a, 'w') && hi != null && hi > 10 && !/[sip]/.test(a.f)) && !(family && has(a, 'a') && !has(a, 'k')));
+  const score = a => 1 + 2 * [...want].filter(f => has(a, f)).length + (family && has(a, 'k') ? 1.5 : 0) + (!family && has(a, 'a') ? 0.5 : 0)
+    + ((wet || cold) && has(a, 'i') ? 1 : 0) - (little && has(a, 'd') ? 1.5 : 0) - (has(a, 'e') ? 0.5 : 0);
+  pool = pool.map((a, i) => ({ ...a, sc: score(a) - i * 0.01 })).sort((x, y) => y.sc - x.sc);
+  const nights = Math.max(1, o.nights || 4), total = Math.min(o.rt === false ? 4 : nights + 1, 14);
+  const used = new Set();
+  const take = pred => { const a = pool.find(x => !used.has(x.id) && pred(x)); if (a) used.add(a.id); return a; };
+  const free = () => beachy ? 'Beach or pool time' : little ? 'Playground or a calm café' : 'Free time: wander, shop or rest';
+  const item = (when, a, extra) => ({ when, name: a.name, q: a.name, flags: a.f, note: extra || (has(a, 'd') ? 'Takes most of the day' : has(a, 'w') && cold ? 'Dress warmly' : '') });
+  const days = []; let lastFull = -9;
+  for (let n = 1; n <= total; n++) {
+    const items = [];
+    if (n === 1) {
+      items.push({ when: 'Arrival', name: `Arrive in ${o.city || 'your destination'} and check in`, kind: 'travel' });
+      const e = take(x => !has(x, 'd') && (has(x, 'e') || has(x, 'c')) && !has(x, 'i'));
+      items.push(e ? item('Evening', e, 'Easy first outing') : { when: 'Evening', name: 'Short walk nearby and an early dinner', kind: 'rest' });
+    } else if (n === total && o.rt !== false && total === nights + 1) {
+      const e = take(x => !has(x, 'd') && !has(x, 'a'));
+      items.push(e ? item('Morning', e, 'Keep it short before the flight') : { when: 'Morning', name: 'Pack, last walk and souvenirs', kind: 'rest' });
+      items.push({ when: 'Later', name: 'Head to the airport and fly home', kind: 'travel' });
+    } else {
+      const fullOk = n - lastFull >= (little ? 3 : 2);
+      const main = take(x => fullOk || !has(x, 'd'));
+      if (!main) items.push({ when: 'All day', name: beachy ? 'Beach or pool day' : wet ? 'Slow day: café, indoor play or a film' : 'Free day: revisit a favourite or explore a new area', kind: 'rest' });
+      else if (has(main, 'd')) { items.push(item('All day', main)); lastFull = n; }
+      else {
+        items.push(item('Morning', main));
+        if (little) items.push({ when: 'Afternoon', name: 'Nap or quiet time, then ' + free().toLowerCase(), kind: 'rest' });
+        else { const b = take(x => !has(x, 'd') && !has(x, 'e') && (!family || has(x, 'k') || has(x, 'b'))); items.push(b ? item('Afternoon', b) : { when: 'Afternoon', name: free(), kind: 'rest' }); }
+        if (!family) { const e = take(x => !has(x, 'd') && (has(x, 'e') || has(x, 'a'))); if (e) items.push(item('Evening', e)); }
+      }
+      if (wet && items.some(x => x.flags && !x.flags.includes('i'))) { const r = pool.find(x => has(x, 'i')); if (r) items.push({ when: 'If it rains', name: r.name, q: r.name, flags: r.f, kind: 'backup' }); }
+    }
+    days.push({ n, date: o.start ? addDaysStr(o.start, n - 1) : '', title: (items.find(x => x.flags && x.when !== 'If it rains') || items[0]).name, items });
+  }
+  const notes = [];
+  if (generic) notes.push(`We don't have notes on ${o.city || 'this place'} yet, so this plan is a general outline: use the map links to find specific places.`);
+  if (hi != null) notes.push(`Typically ${hi}°C in ${MONTHS[o.month - 1]}${wet ? ', in the rainy season: each day has an indoor backup where we know one' : ''}${!swim && (o.tags || '').includes('b') ? '; too cool for swimming, so swimming trips are left out' : ''}.`);
+  if (little) notes.push('Paced for small children: one main outing a day, with time to rest.');
+  else if (family) notes.push('Paced for a family: one or two outings a day, mostly ones children enjoy.');
+  else notes.push('Paced for adults: two outings a day plus an evening idea where we have one.');
+  if (o.rt !== false && nights + 1 > 14) notes.push('Showing the first 14 days.');
+  const hol = days.filter(d => /-(12-25|01-01)$/.test(d.date));
+  if (hol.length) notes.push('Many attractions close or open shorter hours on 25 December and 1 January: keep those days easy.');
+  return { days, notes, generic };
 }
 
 // ---------- Booking links (built from one route object so label and URL always agree) ----------
@@ -388,7 +494,7 @@ const core = {
   validateParty, seatsOf, peopleOf, partyText, partyCounts,
   comparable, rankOffers, itinKey, groupOffers,
   km, estMinutes, fmtDur, nearbyAirports, originCodes,
-  budgetCheck, expMatch, scoreCandidates, pickShortlist,
+  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, pickShortlist,
   LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull
 };
 if (typeof module === 'object' && module.exports) module.exports = core; else root.FFCORE = core;
