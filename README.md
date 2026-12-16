@@ -48,6 +48,8 @@ Then submit `https://holidayflightfinder.com/sitemap.xml` in Google Search Conso
 
 On a first visit (nothing saved, no `?from=` link) the page asks the price helper's `/where` endpoint for the visitor's approximate country and city (Cloudflare's own lookup, rounded, not stored) and picks the nearest listed airport, the country's currency and passport. Without the helper it falls back to the browser language's region. Visitors can change all three.
 
+Visitors choose their nationality in the first step and can add up to three more for a group with mixed passports; every destination is checked for each one, and the hardest requirement is shown and ranked. Links can preset them with `?pp=GB,IN`.
+
 Visa status comes from the [Passport Index dataset](https://github.com/imorte/passport-index-data) (MIT). To refresh it, clone that repository and run:
 
     node tools/build-visa.mjs <path>/passport-index-tidy-iso2.csv <YYYY-MM-DD of the data>

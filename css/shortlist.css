@@ -127,3 +127,17 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
 .pnotes{margin:8px 0;padding-left:20px;font-size:15px}
 .elinks{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:8px 0}
 .ppick select{font:14px Barlow,sans-serif;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-left:6px;max-width:220px}
+
+.nat{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.nat label{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.natx{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+.natx label{flex:1}
+.natrm{padding:6px 12px}
+#addPP{margin-top:8px}
+.curpick label+label{margin-left:12px}
+#ppR{max-width:200px}
+.vrows{list-style:none;padding:0;margin:10px 0}
+.vrows li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.vrows li b{min-width:120px}
+.vrows .visa{display:inline-flex;margin:0}
+@media (max-width:560px){.curpick label+label{margin-left:0;display:block;margin-top:6px}}

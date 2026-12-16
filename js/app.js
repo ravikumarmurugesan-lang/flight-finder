@@ -15,7 +15,7 @@ const monthName = s => K.DAY.test(s || '') ? new Date(s + 'T00:00').toLocaleDate
 
 // ---------------- State ----------------
 const KEY = 'ff-state-v2';
-const DEF = { pp: '', mode: 'discover', oc: 'DE', oa: 'FRA', near: [], rmode: 'cont', dc: 'EU', xc: 'CY', xa: 'LCA', exp: ['beach'], trip: 'rt', d1: addDays(0), d2: addDays(7), hol: '', datesSet: false, adults: 2, kids: [], cab: 'economy', bud: '', scope: 'flights', cur: '', prio: 'value', bags: 0, maxh: '', nonstop: false, seats: false, sort: 'value' };
+const DEF = { pp: '', ppx: [], mode: 'discover', oc: 'DE', oa: 'FRA', near: [], rmode: 'cont', dc: 'EU', xc: 'CY', xa: 'LCA', exp: ['beach'], trip: 'rt', d1: addDays(0), d2: addDays(7), hol: '', datesSet: false, adults: 2, kids: [], cab: 'economy', bud: '', scope: 'flights', cur: '', prio: 'value', bags: 0, maxh: '', nonstop: false, seats: false, sort: 'value' };
 let st = { ...DEF };
 const FRESH = (() => { try { return !localStorage.getItem(KEY); } catch (e) { return false; } })();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') st = { ...st, ...s }; } catch (e) {}
@@ -30,6 +30,7 @@ const DEEP = ['from', 'to', 'region', 'exp', 'd1'].some(k => QP.has(k));
   if (byCode[t] && t !== st.oa) { st.mode = 'direct'; st.xa = t; st.xc = byCode[t].iso; }
   else if (CONT[r]) { st.mode = 'discover'; st.rmode = 'cont'; st.dc = r; }
   else if (byIso[r]) { st.mode = 'discover'; st.rmode = 'country'; st.dc = r; }
+  if (QP.has('pp')) { const l = up('pp').split(',').filter(x => /^[A-Z]{2}$/.test(x)); if (l.length) { st.pp = l[0]; st.ppx = l.slice(1, 4); } }
   if (QP.has('exp')) st.exp = QP.get('exp').split(',').filter(x => EXPERIENCES.some(y => y[0] === x && y[2] !== ''));
   if (K.DAY.test(d1) && d1 >= K.ymd(today())) { st.d1 = d1; st.hol = ''; st.datesSet = true; st.trip = 'rt'; st.d2 = K.DAY.test(d2) && d2 > d1 ? d2 : K.addDaysStr(d1, 7); }
 })();
@@ -188,7 +189,7 @@ function syncForm() {
   syncParty();
   if (!st.cur) st.cur = CURBY[st.oc] || 'EUR';
   for (const k of ['trip', 'd1', 'd2', 'cab', 'cur', 'maxh', 'sort']) $(k).value = st[k];
-  $('cur2').value = st.cur; if (passports.length) $('pp').value = st.pp || '';
+  $('cur2').value = st.cur; if (passports.length) fillNat();
   $('pax').value = st.adults; $('bags').value = st.bags; $('bud').value = st.bud;
   $('nonstop').checked = !!st.nonstop; $('seats').checked = !!st.seats;
   $('oc').value = st.oc;
@@ -259,7 +260,7 @@ function candidates() {
   return destPool().map(a => { const d = K.km(o, a); return { a, distKm: d, estMin: K.estMinutes(d), price: priceFor(a) }; });
 }
 const travelMonth = () => K.DAY.test(st.d1 || '') ? +st.d1.slice(5, 7) : new Date().getMonth() + 1;
-const prefs = () => ({ exp: st.exp, nonstop: st.nonstop, maxMin: st.maxh ? +st.maxh * 60 : null, month: travelMonth(), clim: CLIM, pp: st.pp, visa: iso => (visa.pp === st.pp && visa.d ? visa.d[iso] : null) });
+const prefs = () => ({ exp: st.exp, nonstop: st.nonstop, maxMin: st.maxh ? +st.maxh * 60 : null, month: travelMonth(), clim: CLIM, visaList: nats().length ? visaList : null });
 const typHi = a => CLIM[a.c] ? CLIM[a.c].hi[travelMonth() - 1] : null;
 const climText = a => { const h = typHi(a); return h == null ? '' : `typically ${h}°C in ${K.MONTHS[travelMonth() - 1]}${CLIM[a.c].wet.includes(travelMonth()) ? ', rainy season' : ''}`; };
 const scored = () => K.scoreCandidates(candidates(), prefs());
@@ -670,49 +671,100 @@ window.addEventListener('afterprint', () => document.body.classList.remove('prin
 
 // ---------------- Passports, visas and the starting airport ----------------
 const regionName = c => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch (e) { return c; } };
-let visa = { pp: '', d: null, asOf: '', state: 'idle' }, passports = [], ppAuto = false;
-async function loadVisa() {
-  const pp = st.pp; if (!pp || visa.pp === pp && visa.state !== 'error') return;
-  visa = { pp, d: null, asOf: '', state: 'loading' };
+// st.pp = first nationality, st.ppx = other nationalities in the group (up to 3). One visa file per nationality.
+let vcache = {}, passports = [], ppAuto = false;
+const nats = () => [...new Set([st.pp, ...(st.ppx || [])].filter(Boolean))];
+const visaReady = () => nats().filter(p => vcache[p] && vcache[p].state === 'ok');
+const visaLoading = () => nats().some(p => !vcache[p] || vcache[p].state === 'loading');
+const visaList = iso => visaReady().map(p => [p, vcache[p].d[iso]]);
+const asOfVisa = () => (visaReady().map(p => vcache[p].asOf).sort()[0] || '');
+async function loadOne(pp) {
+  if (vcache[pp] && vcache[pp].state !== 'error') return;
+  vcache[pp] = { d: null, asOf: '', state: 'loading' };
   try {
     const r = await fetch(`visa/${pp}.json` + (VER ? '?' + VER : ''));
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
-    if (st.pp !== pp) return;
-    visa = { pp, d: j.d || {}, asOf: j.asOf || '', state: 'ok' };
-  } catch (e) { visa = { pp, d: null, asOf: '', state: 'error' }; }
+    vcache[pp] = { d: j.d || {}, asOf: j.asOf || '', state: 'ok' };
+  } catch (e) { vcache[pp] = { d: null, asOf: '', state: 'error' }; }
+}
+async function loadVisa() {
+  const want = nats().filter(p => !vcache[p] || vcache[p].state === 'error');
+  if (!want.length) return;
+  const p = Promise.all(want.map(loadOne));
+  if (offDest) renderEntry(byCode[offDest]);
+  await p;
   renderResults(); if (offDest) renderEntry(byCode[offDest]);
+}
+let ppOpts = '<option value="">Choose…</option>';
+function fillNat() {
+  for (const el of document.querySelectorAll('select.ppsel')) {
+    const i = +el.dataset.i, v = i === 0 ? st.pp : (st.ppx || [])[i - 1];
+    if (el.dataset.filled !== '1') { el.innerHTML = el.id === 'ppR' ? ppOpts.replace('Choose…', 'Choose nationality…') : ppOpts; el.dataset.filled = '1'; }
+    el.value = v || '';
+  }
+}
+function renderNat() {
+  const x = st.ppx || [];
+  $('ppx').innerHTML = x.map((p, k) => `<div class="natx"><label>Another nationality<select class="ppsel" data-i="${k + 1}">${ppOpts}</select></label><button type="button" class="btn swap natrm" data-rm="${k}" aria-label="Remove this nationality">×</button></div>`).join('');
+  for (const el of $('ppx').querySelectorAll('select')) el.dataset.filled = '1';
+  $('addPP').hidden = x.length >= 3 || !passports.length;
+  $('ppRx').textContent = x.filter(Boolean).length ? '+ ' + x.filter(Boolean).map(regionName).join(', ') : '';
+  fillNat();
 }
 async function loadPassports() {
   try { const j = await (await fetch('visa/index.json' + (VER ? '?' + VER : ''))).json(); passports = j.passports || []; } catch (e) { passports = []; }
-  const opts = '<option value="">Choose…</option>' + passports.map(c => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1])).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('');
-  $('pp').innerHTML = opts; if ($('pp2')) $('pp2').innerHTML = opts;
+  ppOpts = '<option value="">Choose…</option>' + passports.map(c => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1])).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('');
+  for (const el of document.querySelectorAll('select.ppsel')) el.dataset.filled = '';
   if (st.pp && ppAuto && !passports.includes(st.pp)) st.pp = '';
   if (!st.pp && passports.includes(st.oc) && FRESH) { st.pp = st.oc; ppAuto = true; }
-  $('pp').value = st.pp || ''; save(); loadVisa();
+  st.ppx = (st.ppx || []).filter(p => !p || passports.includes(p));
+  renderNat(); save(); loadVisa();
 }
+const natLabel = list => list.length === 1 ? `${regionName(list[0])} passport` : list.length === 2 ? `${regionName(list[0])} and ${regionName(list[1])} passports` : `${list.length} nationalities`;
 function visaBadge(a) {
-  if (!st.pp || visa.pp !== st.pp || !visa.d) return '';
-  const v = K.visaInfo(visa.d[a.iso], st.pp, a.iso);
-  return v && v.level !== 'home' ? `<p class="visa v-${v.level}"><span>${esc(v.short)}</span> <small>${esc(regionName(st.pp))} passport</small></p>` : '';
+  const ready = visaReady(); if (!ready.length) return '';
+  const v = K.groupVisa(visaList(a.iso), a.iso);
+  if (!v || v.level === 'home' && v.all.length === 1) return '';
+  if (v.all.length === 1) return `<p class="visa v-${v.level}"><span>${esc(v.short)}</span> <small>${esc(natLabel([v.pp]))}</small></p>`;
+  const same = v.all.every(x => x.level === v.level || (x.level === 'home' && v.level === 'ok'));
+  if (same) return `<p class="visa v-${v.level}"><span>${esc(v.short)}</span> <small>${esc(natLabel(ready))}</small></p>`;
+  const rest = v.all.filter(x => x.pp !== v.pp && x.level !== 'home').map(x => `${regionName(x.pp)}: ${x.short.charAt(0).toLowerCase() + x.short.slice(1)}`);
+  return `<p class="visa v-${v.level}"><span>${esc(v.short)}</span> <small>for the ${esc(natLabel([v.pp]))}${rest.length ? '; ' + esc(rest.join('; ')) : ''}</small></p>`;
 }
 function renderEntry(a) {
   const el = $('entry'); if (!a) { el.innerHTML = ''; return; }
-  const kids = party.kids.length > 0;
-  const pick = `<label class="ppick">Passport <select id="pp2">${$('pp').innerHTML}</select></label>`;
-  if (!st.pp) { el.innerHTML = `<h3>Entry requirements for ${esc(a.country)}</h3><p>Choose your passport to check whether you need a visa. ${pick}</p>`; $('pp2').value = ''; return; }
-  const v = visa.pp === st.pp && visa.d ? K.visaInfo(visa.d[a.iso], st.pp, a.iso) : null;
-  const status = visa.state === 'loading' ? '<p class="fmsg"><span class="spin"></span>Checking visa rules…</p>'
-    : v ? `<p class="visa big v-${v.level}"><span>${esc(v.short)}</span></p><p>${esc(v.long)}</p>`
-    : '<p>We have no visa information for this combination. Check the official sources below.</p>';
-  const links = K.entryLinks(st.pp, a.iso, v && v.code).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join('');
-  el.innerHTML = `<h3>Entry requirements for ${esc(a.country)}</h3><p class="hint">For ${esc(regionName(st.pp))} passport holders. ${pick}</p>${status}
-    <ul class="pnotes">${K.passportNotes(st.pp, a.iso, kids).map(n => `<li>${esc(n)}</li>`).join('')}</ul>
-    <div class="elinks"><b>Check before you book:</b> ${links}</div>
-    <p class="hint">Visa data from the Passport Index${visa.asOf ? ', updated ' + esc(fmtD(visa.asOf)) : ''}. Rules change and depend on the reason and length of your trip: always confirm with the destination's official sources or your airline. Beware of unofficial sites that charge extra for online visas.</p>`;
-  $('pp2').value = st.pp;
+  const kids = party.kids.length > 0, list = nats();
+  const pick = `<label class="ppick">Nationality <select id="pp2" class="ppsel" data-i="0">${ppOpts}</select></label>`;
+  if (!list.length) { el.innerHTML = `<h3>Entry requirements for ${esc(a.country)}</h3><p>Choose your nationality to check whether you need a visa. ${pick}</p>`; fillNat(); return; }
+  const rows = list.map(p => {
+    const c = vcache[p], v = c && c.state === 'ok' ? K.visaInfo(c.d[a.iso], p, a.iso) : null;
+    const st8 = !c || c.state === 'loading' ? '<span class="spin"></span> Checking…' : v ? `<span class="visa v-${v.level}"><span>${esc(v.short)}</span></span> ${esc(v.long)}` : 'No visa information for this nationality: check the official sources below.';
+    return `<li><b>${esc(regionName(p))}</b>${st8}</li>`;
+  }).join('');
+  const notes = [...new Set(list.flatMap(p => K.passportNotes(p, a.iso, kids)))];
+  const links = []; for (const p of list) { const c = vcache[p], code = c && c.d ? c.d[a.iso] : ''; for (const l of K.entryLinks(p, a.iso, code)) if (!links.some(x => x[1] === l[1])) links.push(l); }
+  const asOf = asOfVisa();
+  el.innerHTML = `<h3>Entry requirements for ${esc(a.country)}</h3><p class="hint">${list.length > 1 ? 'Checked for each nationality in your group.' : 'For ' + esc(regionName(list[0])) + ' passport holders.'} ${pick} <button type="button" class="btn swap" id="addPP2">+ Add a nationality</button></p>
+    <ul class="vrows">${rows}</ul>
+    <ul class="pnotes">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    <div class="elinks"><b>Check before you book:</b> ${links.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join('')}</div>
+    <p class="hint">Visa data from the Passport Index${asOf ? ', updated ' + esc(fmtD(asOf)) : ''}. Rules change and depend on the reason and length of your trip: always confirm with the destination's official sources or your airline. Beware of unofficial sites that charge extra for online visas.</p>`;
+  $('addPP2').hidden = (st.ppx || []).length >= 3;
+  fillNat();
 }
-document.addEventListener('change', e => { if (e.target.id === 'pp' || e.target.id === 'pp2') { st.pp = e.target.value; ppAuto = false; save(); $('pp').value = st.pp; loadVisa(); render(); } });
+const natChanged = () => { ppAuto = false; save(); renderNat(); loadVisa(); render(); };
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('ppsel')) return;
+  const i = +t.dataset.i;
+  if (i === 0) st.pp = t.value; else { st.ppx = [...(st.ppx || [])]; st.ppx[i - 1] = t.value; }
+  natChanged();
+});
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.id === 'addPP' || t.id === 'addPP2') { st.ppx = [...(st.ppx || []), '']; renderNat(); if (t.id === 'addPP2') { showStep(1, true); scrollTo($('f')); } const s = $('ppx').querySelector('.natx:last-child select'); if (s) s.focus(); }
+  else if (t.dataset && t.dataset.rm != null) { st.ppx = (st.ppx || []).filter((_, k) => k !== +t.dataset.rm); natChanged(); }
+});
 
 // First visit: start from the airport nearest the visitor (approximate location from the price helper,
 // or the browser's language region). Nothing is stored except the chosen airport in this browser.
@@ -740,7 +792,7 @@ async function locate() {
     st.autoFrom = { c: a.c, city: w.city || '', by };
     fillOA(); fillXA();
   }
-  if ((!st.pp || ppAuto) && (!passports.length || passports.includes(w.country))) { st.pp = w.country; ppAuto = true; if (passports.length) $('pp').value = st.pp; loadVisa(); }
+  if ((!st.pp || ppAuto) && (!passports.length || passports.includes(w.country))) { st.pp = w.country; ppAuto = true; if (passports.length) fillNat(); loadVisa(); }
   render();
 }
 function renderFromNote() {

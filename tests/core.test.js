@@ -232,3 +232,14 @@ test('visa levels, free movement, passport validity notes and official links', (
   const sc = core.scoreCandidates([{ a: data.byCode.LHR, distKm: 6700, estMin: 540, price: null }, { a: data.byCode.DXB, distKm: 1900, estMin: 200, price: null }], { exp: [], pp: 'IN', visa: iso => visa.d[iso] });
   assert.ok(sc[0].issues.includes('Visa needed before you travel'));
 });
+
+test('a group with several nationalities is checked against its hardest passport', () => {
+  const g = core.groupVisa([['GB', 'F90'], ['IN', 'R']], 'CY');
+  assert.equal(g.level, 'hard'); assert.equal(g.pp, 'IN'); assert.equal(g.all.length, 2);
+  assert.equal(core.groupVisa([['DE', 'F'], ['CY', 'H']], 'CY').level, 'ok');
+  assert.equal(core.groupVisa([['IN', '']], 'CY'), null);
+  const gb = require('../visa/GB.json'), ind = require('../visa/IN.json');
+  const sc = core.scoreCandidates([{ a: data.byCode.LCA, distKm: 3000, estMin: 260, price: null }], { exp: [], visaList: iso => [['GB', gb.d[iso]], ['IN', ind.d[iso]]] });
+  assert.equal(sc[0].visa.level, 'hard');
+  assert.ok(sc[0].issues.includes('Visa needed before you travel for one of your passports'));
+});

@@ -220,9 +220,10 @@ function scoreCandidates(cands, prefs) {
     if (m.hits.length) factors.push('Matches: ' + m.hits.join(', '));
     else if ((prefs.exp || []).some(e => EXP_NAME[e])) issues.push(m.issues[0] || 'Not known for the trip type you chose');
     factors.push(...m.notes.slice(0, 1)); issues.push(...m.issues.filter(x => !issues.includes(x)));
-    const vi = prefs.visa ? visaInfo(prefs.visa(c.a.iso), prefs.pp, c.a.iso) : null;
-    if (vi && vi.level === 'hard') { s -= 10; issues.push('Visa needed before you travel'); }
-    if (vi && vi.level === 'no') { s -= 80; issues.unshift('Entry not allowed for your passport'); }
+    const vi = prefs.visaList ? groupVisa(prefs.visaList(c.a.iso), c.a.iso) : prefs.visa ? visaInfo(prefs.visa(c.a.iso), prefs.pp, c.a.iso) : null;
+    const who = vi && vi.all && vi.all.length > 1 ? ' for one of your passports' : '';
+    if (vi && vi.level === 'hard') { s -= 10; issues.push('Visa needed before you travel' + who); }
+    if (vi && vi.level === 'no') { s -= 80; issues.unshift('Entry not allowed' + (who || ' for your passport')); }
     s += 25 * (minT / t);
     if (prefs.nonstop) { if (stops === 0) { s += 10; factors.push('Nonstop on the checked fare'); } else if (stops == null) issues.push('Nonstop not confirmed'); else issues.push(stops + ' stop' + (stops > 1 ? 's' : '') + ' on the checked fare'); }
     else if (stops != null) s += stops === 0 ? 8 : stops === 1 ? 3 : 0;
@@ -362,6 +363,15 @@ function visaInfo(codeStr, pp, dest) {
     N: { level: 'no', short: 'Entry not allowed', long: 'Entry is currently not allowed for this passport.' }
   }[k];
   return out ? { ...out, code: codeStr, days } : null;
+}
+// Several nationalities in one group: the trip is only as easy as its hardest passport.
+// list: [[passport, code], ...]; returns the hardest visaInfo with .pp and .all (every passport's result).
+const VISA_RANK = { home: 0, ok: 1, easy: 2, apply: 3, hard: 4, no: 5 };
+function groupVisa(list, dest) {
+  const all = (list || []).map(([pp, code]) => { const v = visaInfo(code, pp, dest); return v ? { ...v, pp } : null; }).filter(Boolean);
+  if (!all.length) return null;
+  const worst = all.reduce((w, v) => VISA_RANK[v.level] > VISA_RANK[w.level] ? v : w);
+  return { ...worst, all };
 }
 // What to check about the passports themselves (well-established rules; details vary).
 function passportNotes(pp, dest, kids) {
@@ -571,7 +581,7 @@ const core = {
   validateParty, seatsOf, peopleOf, partyText, partyCounts,
   comparable, rankOffers, itinKey, groupOffers,
   km, estMinutes, fmtDur, nearbyAirports, originCodes,
-  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
+  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, groupVisa, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
   LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull, dateFit
 };
 if (typeof module === 'object' && module.exports) module.exports = core; else root.FFCORE = core;
