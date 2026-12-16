@@ -270,19 +270,20 @@ function buildAgenda(o) {
   const score = a => 1 + 2 * [...want].filter(f => has(a, f)).length + (family && has(a, 'k') ? 1.5 : 0) + (!family && has(a, 'a') ? 0.5 : 0)
     + ((wet || cold) && has(a, 'i') ? 1 : 0) - (little && has(a, 'd') ? 1.5 : 0) - (has(a, 'e') ? 0.5 : 0);
   pool = pool.map((a, i) => ({ ...a, sc: score(a) - i * 0.01 })).sort((x, y) => y.sc - x.sc);
-  const nights = Math.max(1, o.nights || 4), total = Math.min(o.rt === false ? 4 : nights + 1, 14);
+  const nights = Math.max(1, o.nights || 4), fullDays = o.days ? Math.min(Math.max(1, o.days), 14) : 0;
+  const total = fullDays || Math.min(o.rt === false ? 4 : nights + 1, 14);
   const used = new Set();
   const take = pred => { const a = pool.find(x => !used.has(x.id) && pred(x)); if (a) used.add(a.id); return a; };
   const free = () => beachy ? 'Beach or pool time' : little ? 'Playground or a calm café' : 'Free time: wander, shop or rest';
-  const item = (when, a, extra) => ({ when, name: a.name, q: a.name, flags: a.f, note: extra || (has(a, 'd') ? 'Takes most of the day' : has(a, 'w') && cold ? 'Dress warmly' : '') });
+  const item = (when, a, extra) => ({ when, name: a.name, q: a.name, url: a.url || '', src: a.src || '', flags: a.f, note: extra || (has(a, 'd') ? 'Takes most of the day' : has(a, 'w') && cold ? 'Dress warmly' : '') });
   const days = []; let lastFull = -9;
   for (let n = 1; n <= total; n++) {
     const items = [];
-    if (n === 1) {
+    if (n === 1 && !fullDays) {
       items.push({ when: 'Arrival', name: `Arrive in ${o.city || 'your destination'} and check in`, kind: 'travel' });
       const e = take(x => !has(x, 'd') && (has(x, 'e') || has(x, 'c')) && !has(x, 'i'));
       items.push(e ? item('Evening', e, 'Easy first outing') : { when: 'Evening', name: 'Short walk nearby and an early dinner', kind: 'rest' });
-    } else if (n === total && o.rt !== false && total === nights + 1) {
+    } else if (!fullDays && n === total && o.rt !== false && total === nights + 1) {
       const e = take(x => !has(x, 'd') && !has(x, 'a'));
       items.push(e ? item('Morning', e, 'Keep it short before the flight') : { when: 'Morning', name: 'Pack, last walk and souvenirs', kind: 'rest' });
       items.push({ when: 'Later', name: 'Head to the airport and fly home', kind: 'travel' });
@@ -297,7 +298,7 @@ function buildAgenda(o) {
         else { const b = take(x => !has(x, 'd') && !has(x, 'e') && (!family || has(x, 'k') || has(x, 'b'))); items.push(b ? item('Afternoon', b) : { when: 'Afternoon', name: free(), kind: 'rest' }); }
         if (!family) { const e = take(x => !has(x, 'd') && (has(x, 'e') || has(x, 'a'))); if (e) items.push(item('Evening', e)); }
       }
-      if (wet && items.some(x => x.flags && !x.flags.includes('i'))) { const r = pool.find(x => has(x, 'i')); if (r) items.push({ when: 'If it rains', name: r.name, q: r.name, flags: r.f, kind: 'backup' }); }
+      if (wet && items.some(x => x.flags && !x.flags.includes('i'))) { const r = pool.find(x => has(x, 'i')); if (r) items.push({ when: 'If it rains', name: r.name, q: r.name, url: r.url || '', src: r.src || '', flags: r.f, kind: 'backup' }); }
     }
     days.push({ n, date: o.start ? addDaysStr(o.start, n - 1) : '', title: (items.find(x => x.flags && x.when !== 'If it rains') || items[0]).name, items });
   }
@@ -307,7 +308,7 @@ function buildAgenda(o) {
   if (little) notes.push('Paced for small children: one main outing a day, with time to rest.');
   else if (family) notes.push('Paced for a family: one or two outings a day, mostly ones children enjoy.');
   else notes.push('Paced for adults: two outings a day plus an evening idea where we have one.');
-  if (o.rt !== false && nights + 1 > 14) notes.push('Showing the first 14 days.');
+  if (!fullDays && o.rt !== false && nights + 1 > 14) notes.push('Showing the first 14 days.');
   const hol = days.filter(d => /-(12-25|01-01)$/.test(d.date));
   if (hol.length) notes.push('Many attractions close or open shorter hours on 25 December and 1 January: keep those days easy.');
   return { days, notes, generic };
@@ -457,6 +458,15 @@ function siteLink(name, url, route, trip) {
   const u = httpsUrl(url);
   return u ? { label: String(name || host), url: u, filled: false, reenter: [] } : null;
 }
+// How a fare's dates relate to the visitor's: 'exact', or words like '1 day earlier' / '2 days later' / 'return 1 day later'.
+function dateFit(o, d1, d2) {
+  if (!o.dep) return { exact: false, text: 'Dates not stated' };
+  const gap = (a, b) => Math.round((utcOf(a) - utcOf(b)) / 864e5);
+  const out = gap(o.dep, d1), back = d2 && o.ret ? gap(o.ret, d2) : 0;
+  if (!out && !back) return { exact: true, text: 'Your dates' };
+  const w = (n, leg) => `${leg}${Math.abs(n)} day${Math.abs(n) > 1 ? 's' : ''} ${n < 0 ? 'earlier' : 'later'}`;
+  return { exact: false, text: out && back && out === back ? w(out, '') : [out ? w(out, 'leaves ') : '', back ? w(back, 'returns ') : ''].filter(Boolean).join(', ') };
+}
 // Cheapest offer per source (or per airline when every offer comes from one source), cheapest first.
 function bySource(offers) {
   const chans = new Set(offers.map(o => (o.channel || '').toLowerCase()));
@@ -485,7 +495,7 @@ function normalizeFeedOffer(f, cur) {
     stops: numOrNull(f.stops), durMin: +f.durMin || null,
     dep: String(f.dep || ''), ret: String(f.ret || ''), dest: String(f.dest || ''), destAirport: String(f.destAirport || f.dest || ''),
     originAirport: String(f.originAirport || ''), link: safeUrl(f.link), itinerary: null, fareBundle: null,
-    foundAt: f.foundAt || null
+    foundAt: f.foundAt || null, shiftDays: f.shiftDays == null ? null : +f.shiftDays
   };
 }
 
@@ -495,7 +505,7 @@ const core = {
   comparable, rankOffers, itinKey, groupOffers,
   km, estMinutes, fmtDur, nearbyAirports, originCodes,
   budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, pickShortlist,
-  LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull
+  LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull, dateFit
 };
 if (typeof module === 'object' && module.exports) module.exports = core; else root.FFCORE = core;
 })(typeof window !== 'undefined' ? window : globalThis);

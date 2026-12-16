@@ -202,3 +202,17 @@ test('day plan: arrival and departure days, pacing for small children, no swimmi
   const generic = core.buildAgenda({ acts: [], city: 'Perth', tags: 'b', nights: 3, rt: true, party: kids, exp: [], month: 1, clim: data.CLIM.PER });
   assert.ok(generic.generic && generic.notes[0].includes("don't have notes"));
 });
+test('dateFit says whether a fare is on the chosen dates, and how far off it is', () => {
+  assert.deepEqual(core.dateFit({ dep: '2026-12-23', ret: '2026-12-30' }, '2026-12-23', '2026-12-30'), { exact: true, text: 'Your dates' });
+  assert.equal(core.dateFit({ dep: '2026-12-22', ret: '2026-12-29' }, '2026-12-23', '2026-12-30').text, '1 day earlier');
+  assert.equal(core.dateFit({ dep: '2026-12-23', ret: '2026-12-31' }, '2026-12-23', '2026-12-30').text, 'returns 1 day later');
+  assert.equal(core.dateFit({ dep: '2026-12-25', ret: '2026-12-29' }, '2026-12-23', '2026-12-30').text, 'leaves 2 days later, returns 1 day earlier');
+  assert.equal(core.normalizeFeedOffer({ price: 100, shiftDays: 2 }, 'EUR').shiftDays, 2);
+});
+test('day plan: full-day mode has no travel days', () => {
+  const r = core.buildAgenda({ acts: places.placeActs('LCA'), city: 'Larnaca', tags: 'bs', days: 2, rt: true, party: { adults: 2, kids: [] }, exp: [], month: 5, clim: data.CLIM.LCA });
+  assert.equal(r.days.length, 2);
+  assert.ok(!r.days.flatMap(d => d.items).some(i => i.kind === 'travel'));
+  const g = core.buildAgenda({ acts: [{ id: 'g1', name: 'Some Museum', f: 'si', url: 'https://maps.google.com/?cid=1', src: 'google' }], city: 'X', tags: 's', days: 1, party: { adults: 1, kids: [] } });
+  assert.equal(g.days[0].items[0].url, 'https://maps.google.com/?cid=1');
+});

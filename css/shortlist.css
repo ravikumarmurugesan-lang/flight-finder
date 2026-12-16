@@ -105,3 +105,11 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
   body.print-plan .plan{grid-template-columns:1fr 1fr}
 }
 .explore{margin-top:36px}.exlinks{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:8px}
+.curpick{margin:-4px 0 10px;font-size:14px;color:var(--mut)}
+.curpick select{font:14px Barlow,sans-serif;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:260px}
+.okd{color:light-dark(#0b7a43,#5fd39a)}
+.ftab small.shift{color:light-dark(#9a5b00,#ffc46b);font-weight:600}
+.fmsg.near{border-left:4px solid light-dark(#e0a100,#ffc46b);padding-left:10px}
+.plan-ctl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:15px}
+.plan-ctl select{font:15px Barlow,sans-serif;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+@media print{body.print-plan .plan-ctl select{border:0}}

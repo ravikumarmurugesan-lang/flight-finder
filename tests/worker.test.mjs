@@ -72,3 +72,40 @@ test('the same fare returned for two origin queries is listed once', async () =>
   const j = await (await call('/prices?origins=FRA,HHN&dest=LCA&d1=2026-12-23&d2=2026-12-27&cur=eur')).json();
   assert.deepEqual(j.offers.map(o => [o.originAirport, o.price]), [['HHN', 105], ['FRA', 189]]);
 });
+
+test('month fallback keeps only fares within 3 days of the chosen dates, nearest first', async () => {
+  _resetAirlines();
+  const t = (dep, ret, price) => row('FRA', 'AYT', price, { departure_at: dep + 'T07:00:00+01:00', return_at: ret + 'T12:00:00+03:00' });
+  mockFetch(url => new Response(JSON.stringify({ success: true, data: url.includes('departure_at=2026-12-23') ? [] : [t('2026-12-17', '2026-12-24', 220), t('2026-12-22', '2026-12-29', 309), t('2026-12-23', '2026-12-26', 289), t('2026-12-24', '2026-12-31', 300)] })));
+  const j = await (await call('/prices?origins=FRA&dest=AYT&d1=2026-12-23&d2=2026-12-30&cur=eur')).json();
+  assert.equal(j.approx, true);
+  assert.deepEqual(j.offers.map(o => [o.dep, o.shiftDays]), [['2026-12-24', 1], ['2026-12-22', 1]]);
+  assert.equal(j.nearDays, 3);
+});
+
+import { flagsFor, placeName } from '../price-helper/src/places.js';
+import { limited } from '../price-helper/src/index.js';
+test('places: Google results become plan activities; unknown codes, other sites and missing key are refused', async () => {
+  const gEnv = { ...env, GOOGLE_PLACES_KEY: 'k' };
+  const sent = [];
+  globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body).textQuery); return new Response(JSON.stringify({ places: [
+    { id: 'a', displayName: { text: 'Kamares Aqueduct' }, primaryType: 'historical_landmark', types: ['historical_landmark', 'tourist_attraction'], googleMapsUri: 'https://maps.google.com/?cid=1', businessStatus: 'OPERATIONAL', location: { latitude: 34.9, longitude: 33.6 } },
+    { id: 'b', displayName: { text: 'Some Hotel' }, primaryType: 'lodging', types: ['lodging'], location: { latitude: 34.9, longitude: 33.6 } },
+    { id: 'c', displayName: { text: 'Far Away Park' }, primaryType: 'park', types: ['park'], location: { latitude: 40, longitude: 20 } },
+    { id: 'd', displayName: { text: 'Closed Museum' }, primaryType: 'museum', types: ['museum'], businessStatus: 'CLOSED_PERMANENTLY' } ] })); };
+  const g = (path, o = 'https://holidayflightfinder.com', e = gEnv) => worker.fetch(new Request('https://helper.test' + path, { headers: { Origin: o, 'CF-Connecting-IP': '1.2.3.' + Math.random() } }), e, {});
+  const r = await g('/places?code=LCA&kids=1');
+  const j = await r.json();
+  assert.equal(r.status, 200);
+  assert.deepEqual(j.places.map(p => [p.name, p.f]), [['Kamares Aqueduct', 's']]);
+  assert.equal(j.places[0].url, 'https://maps.google.com/?cid=1');
+  assert.ok(sent.some(q => /with kids in Larnaca, Cyprus/.test(q)) && sent.some(q => /beaches/.test(q)));
+  assert.equal((await g('/places?code=XXX')).status, 400);
+  assert.equal((await g('/places?code=LCA', 'https://evil.example')).status, 403);
+  assert.equal((await g('/places?code=LCA', undefined, env)).status, 503);
+  assert.equal(flagsFor(['water_park'], 'Siam Park'), 'pkdo');
+  assert.equal(flagsFor(['museum'], 'Natural History Museum'), 'isk');
+  assert.equal(placeName({ c: 'HER', city: 'Heraklion (Crete)' }), 'Heraklion, Crete');
+  for (let i = 0; i < 20; i++) assert.equal(limited('9.9.9.9', 1000 + i), false);
+  assert.equal(limited('9.9.9.9', 2000), true);
+});

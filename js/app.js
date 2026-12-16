@@ -150,7 +150,9 @@ function fillStatic() {
   $('xc').innerHTML = C.map(c => `<option value="${c.iso}">${esc(c.name)}</option>`).join('');
   $('pax').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option>${n}</option>`).join('');
   $('bags').innerHTML = Array.from({ length: 10 }, (_, i) => `<option value="${i}">${i === 0 ? 'None, cabin bags only' : i + ' bag' + (i > 1 ? 's' : '')}</option>`).join('');
-  $('cur').innerHTML = CURS.map(c => `<option>${c}</option>`).join('');
+  const curName = c => { try { return new Intl.DisplayNames(undefined, { type: 'currency' }).of(c); } catch (e) { return c; } };
+  const curOpts = [...CURS].sort().map(c => `<option value="${c}">${c} · ${esc(curName(c))}</option>`).join('');
+  $('cur').innerHTML = curOpts; $('cur2').innerHTML = curOpts;
   $('exp').innerHTML = EXPERIENCES.map(([k, n]) => `<button type="button" data-e="${k}" aria-pressed="false">${esc(n)}</button>`).join('');
 }
 function fillOA() {
@@ -185,6 +187,7 @@ function syncForm() {
   syncParty();
   if (!st.cur) st.cur = CURBY[st.oc] || 'EUR';
   for (const k of ['trip', 'd1', 'd2', 'cab', 'cur', 'maxh', 'sort']) $(k).value = st[k];
+  $('cur2').value = st.cur;
   $('pax').value = st.adults; $('bags').value = st.bags; $('bud').value = st.bud;
   $('nonstop').checked = !!st.nonstop; $('seats').checked = !!st.seats;
   $('oc').value = st.oc;
@@ -488,17 +491,21 @@ function renderOffers() {
     const ranked = K.rankOffers(offState.offers, req), groups = K.groupOffers(ranked.map(x => x.o)), info = new Map(ranked.map(x => [x.o, x]));
     const indicative = ranked.every(x => x.c.state === 'indicative');
     if (indicative) {
-      const rows = K.bySource(offState.offers), low = rows[0] ? rows[0].fare.minor : null, ppl = K.seatsOf(party);
+      const fits = new Map(offState.offers.map(o => [o, o.pricedFor ? { exact: false, text: '' } : K.dateFit(o, st.d1, rt() ? st.d2 : '')]));
+      const exactOnes = offState.offers.filter(o => fits.get(o).exact), nearOnly = !exactOnes.length && p === 'feed';
+      const rows = K.bySource(exactOnes.length ? exactOnes : offState.offers), low = rows[0] ? rows[0].fare.minor : null, ppl = K.seatsOf(party);
+      const yourSearch = K.LINKS.aviasales(r, t).url;
+      if (nearOnly) h += `<p class="fmsg near"><b>No saved fares for your exact dates.</b> These were found within 3 days of them, so the price for ${esc(fmtD(st.d1))}${rt() ? ' – ' + esc(fmtD(st.d2)) : ''} may differ. “Search your dates” opens Aviasales with your own dates and travellers.</p>`;
       h += pend + `<div class="tablewrap"><table class="ftab src"><caption>Cheapest price ${new Set(rows.map(o => o.channel)).size > 1 ? 'from each source' : 'by airline on ' + esc(rows[0] ? rows[0].channel : '')}</caption><thead><tr><th>Source</th><th>Cheapest found</th><th>Flight</th><th>Price is for</th><th></th></tr></thead><tbody>
       ${rows.map(o => {
-        const go = p === 'feed' ? (o.link ? { label: 'Aviasales', url: o.link, filled: true, reenter: [] } : null) : K.siteLink(o.channel, o.link, r, t);
+        const fit = fits.get(o), exact = fit.exact;
+        const go = p === 'feed' ? (exact && o.link ? { label: 'Aviasales', url: o.link, filled: true, reenter: [] } : { label: 'Aviasales', text: 'Search your dates on Aviasales', url: yourSearch, filled: true, reenter: [] }) : K.siteLink(o.channel, o.link, r, t);
         const dates = o.pricedFor || (o.dep ? fmtD(o.dep) + (o.ret ? ' – ' + fmtD(o.ret) : '') : '') || 'Not stated';
-        const exact = !o.pricedFor && !o.approx && o.dep === st.d1;
         return `<tr class="${o.fare.minor === low ? 'cheap' : ''}"><td><b>${esc(p === 'feed' ? o.airline || 'Airline not stated' : o.channel)}</b>${o.fare.minor === low ? '<span class="tag h">Cheapest found</span>' : ''}${p === 'feed' ? '<small>via Aviasales</small>' : o.airline ? `<small>${esc(o.airline)}</small>` : ''}</td>
           <td class="p">${m(o.fare.minor)}<small>per adult · ≈ ${m(o.fare.minor * ppl)} for ${ppl} seat${ppl > 1 ? 's' : ''} (rough)</small></td>
           <td>${o.stops === 0 ? 'Nonstop' : o.stops != null ? o.stops + ' stop' + (o.stops > 1 ? 's' : '') : '<small>Stops not stated</small>'}${o.durMin ? `<small>${K.fmtDur(o.durMin)}</small>` : ''}</td>
-          <td>${esc(dates)}${exact ? '' : '<small>check your dates on the site</small>'}</td>
-          <td>${go ? `<a class="btn ${o.fare.minor === low ? 'go' : 'swap'}" href="${esc(go.url)}" target="_blank" rel="noopener">Go to ${esc(go.label)} ↗</a><small>${go.filled ? (go.reenter.length ? 'Trip filled in; re-enter ' + esc(go.reenter.join(', ')) : 'Opens with your trip filled in') : 'Opens the page where this price was found'}</small>` : ''}</td></tr>`;
+          <td>${exact ? `<b class="okd">✓ ${esc(dates)}</b><small>your dates</small>` : `${esc(dates)}${fit.text ? `<small class="shift">${esc(fit.text)}</small>` : '<small>check your dates on the site</small>'}`}</td>
+          <td>${go ? `<a class="btn ${o.fare.minor === low ? 'go' : 'swap'}" href="${esc(go.url)}" target="_blank" rel="noopener">${esc(go.text || 'Go to ' + go.label)} ↗</a><small>${go.filled ? (go.reenter.length ? 'Trip filled in; re-enter ' + esc(go.reenter.join(', ')) : 'Opens with your trip filled in') : 'Opens the page where this price was found'}</small>${p === 'feed' && !exact && o.link ? `<small><a href="${esc(o.link)}" target="_blank" rel="noopener">See this ${esc(dates)} fare ↗</a></small>` : ''}` : ''}</td></tr>`;
       }).join('')}</tbody></table></div>
       <p class="hint"><span class="qs ind">Indicative</span> Prices for one adult ${p === 'web' ? 'that Claude found on each site just now' : 'that Aviasales users found recently'}${offState.checkedAt ? ', checked ' + timeStr(offState.checkedAt) : ''}. The rough total multiplies by seats and isn't a quote: children's fares, bags and seats differ. Confirm the final price on the site before you book.</p>`;
     }
@@ -593,7 +600,33 @@ function render() {
 
 // ---------------- Day-by-day plan ----------------
 const VER = ((document.currentScript && document.currentScript.src) || '').split('?')[1] || '';
-let planDest = '', placesP = null;
+let planDest = '', placesP = null, planLen = 'trip';
+const gPlaces = new Map(); // code|kids -> { state: 'loading'|'ok'|'off', list }
+async function loadGoogle(code) {
+  const kids = party.kids.length ? 1 : 0, k = code + '|' + kids;
+  if (!PRICE_API || FX) return null;
+  if (gPlaces.has(k)) return gPlaces.get(k).promise;
+  const entry = { state: 'loading', list: [] };
+  entry.promise = (async () => {
+    try {
+      const r = await fetch(`${PRICE_API}/places?code=${code}&kids=${kids}`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { entry.state = 'off'; entry.error = j.error || 'http_' + r.status; if (j.error !== 'not_configured') gPlaces.delete(k); return entry; }
+      entry.list = (j.places || []).map(p => ({ id: 'g-' + p.id, name: String(p.name || ''), f: String(p.f || 's'), url: K.httpsUrl(p.url || ''), src: 'google' })).filter(p => p.name);
+      entry.state = 'ok';
+    } catch (e) { entry.state = 'off'; gPlaces.delete(k); }
+    return entry;
+  })();
+  gPlaces.set(k, entry);
+  return entry.promise;
+}
+const normName = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|and|of|de|la|el)\b/g, ' ').replace(/\s+/g, ' ').trim();
+// Our notes first (they carry pacing hints), then Google places we don't already have.
+function mergeActs(notes, google) {
+  const have = notes.map(a => normName(a.name));
+  const extra = google.filter(g => { const n = normName(g.name); return n && !have.some(h => h.includes(n) || n.includes(h)); });
+  return [...notes, ...extra];
+}
 const loadPlaces = () => placesP || (placesP = new Promise(res => {
   if (window.FFPLACES) return res(window.FFPLACES);
   const s = document.createElement('script'); s.src = 'js/places.js' + (VER ? '?' + VER : '');
@@ -602,22 +635,30 @@ const loadPlaces = () => placesP || (placesP = new Promise(res => {
 const mapUrl = (name, a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name}, ${a.city}, ${a.country}`);
 async function openPlan(code) {
   planDest = code; $('planS').hidden = false; $('plan').innerHTML = '<li class="skel"></li>';
+  const g = loadGoogle(code);
   await loadPlaces(); renderPlan(); scrollTo($('planS'));
+  if (g) { await g; if (planDest === code) renderPlan(); }
 }
 function planData() {
   const a = byCode[planDest]; if (!a) return null;
-  const P = window.FFPLACES;
-  return { a, r: K.buildAgenda({ acts: P ? P.placeActs(a.c) : [], city: a.city, tags: a.tags, nights: rt() ? K.nightsBetween(st.d1, st.d2) : 4, rt: rt(), party, exp: st.mode === 'discover' ? st.exp : [], month: travelMonth(), clim: CLIM[a.c], start: st.d1 }) };
+  const P = window.FFPLACES, g = gPlaces.get(a.c + '|' + (party.kids.length ? 1 : 0));
+  const notes = P ? P.placeActs(a.c) : [], acts = g && g.state === 'ok' ? mergeActs(notes, g.list) : notes;
+  const full = planLen !== 'trip' ? +planLen : 0;
+  return { a, g, notes, r: K.buildAgenda({ acts, days: full, city: a.city, tags: a.tags, nights: rt() ? K.nightsBetween(st.d1, st.d2) : 4, rt: rt(), party, exp: st.mode === 'discover' ? st.exp : [], month: travelMonth(), clim: CLIM[a.c], start: st.d1 }) };
 }
 function renderPlan() {
   const d = planData(); if (!d) { $('planS').hidden = true; return; }
-  const { a, r } = d, nights = rt() ? K.nightsBetween(st.d1, st.d2) : 0;
-  $('planH').textContent = `${rt() ? nights + '-night' : 'First days'} plan for ${a.city}`;
+  const { a, r, g } = d, nights = rt() ? K.nightsBetween(st.d1, st.d2) : 0;
+  $('planH').textContent = planLen !== 'trip' ? `${planLen}-day plan for ${a.city}` : `${rt() ? nights + '-night' : 'First days'} plan for ${a.city}`;
+  $('planLen').value = planLen;
+  const usedG = r.days.some(day => day.items.some(i => i.src === 'google'));
+  $('planSrc').innerHTML = !g ? '' : g.state === 'loading' ? '<span class="spin"></span>Adding places from Google Maps…' : g.state === 'ok' ? (usedG ? 'Includes places from <b>Google Maps</b>' : '') : '';
   $('planSub').textContent = `${K.partyText(party)} · ${fmtD(st.d1)}${rt() ? ' – ' + fmtD(st.d2) : ''}${climText(a) ? ' · ' + climText(a) : ''}.`;
   $('planNotes').innerHTML = r.notes.map(n => `<li>${esc(n)}</li>`).join('');
-  $('plan').innerHTML = r.days.map(day => `<li class="pday"><h3><span class="dn">Day ${day.n}</span> ${esc(fmtD(day.date))}</h3><ul>${day.items.map(it => `<li class="pit ${it.kind || 'act'}"><span class="when">${esc(it.when)}</span><span class="what">${esc(it.name)}${it.note ? ` <small>${esc(it.note)}</small>` : ''}</span>${it.q ? `<a class="map" href="${esc(mapUrl(it.q, a))}" target="_blank" rel="noopener" aria-label="${esc(it.name)} on Google Maps">Map ↗</a>` : ''}</li>`).join('')}</ul></li>`).join('');
+  $('plan').innerHTML = r.days.map(day => `<li class="pday"><h3><span class="dn">Day ${day.n}</span> ${esc(fmtD(day.date))}</h3><ul>${day.items.map(it => `<li class="pit ${it.kind || 'act'}"><span class="when">${esc(it.when)}</span><span class="what">${esc(it.name)}${it.note ? ` <small>${esc(it.note)}</small>` : ''}</span>${it.q ? `<a class="map" href="${esc(it.url || mapUrl(it.q, a))}" target="_blank" rel="noopener" aria-label="${esc(it.name)} on Google Maps">Map ↗</a>` : ''}</li>`).join('')}</ul></li>`).join('');
 }
 const planText = () => { const d = planData(); if (!d) return ''; return [$('planH').textContent, $('planSub').textContent, '', ...d.r.days.flatMap(day => [`Day ${day.n} (${fmtD(day.date)})`, ...day.items.map(i => `  ${i.when}: ${i.name}${i.note ? ' (' + i.note + ')' : ''}`)]), '', ...d.r.notes, 'Made with holidayflightfinder.com: check opening times before you go.'].join('\n'); };
+$('planLen').onchange = e => { planLen = e.target.value; renderPlan(); };
 $('planPrint').onclick = () => { document.body.classList.add('print-plan'); window.print(); setTimeout(() => document.body.classList.remove('print-plan'), 500); };
 $('planCopy').onclick = async () => { try { await navigator.clipboard.writeText(planText()); $('planMsg').textContent = 'Copied.'; } catch (e) { $('planMsg').textContent = 'Copy is blocked here: select the plan and copy it instead.'; } };
 window.addEventListener('afterprint', () => document.body.classList.remove('print-plan'));
@@ -628,7 +669,7 @@ $('prog').onclick = e => { const b = e.target.closest('button[data-go]'); if (b)
 $('wBack').onclick = () => showStep(step - 1, true);
 $('wNext').onclick = () => { if (step < NSTEP) showStep(step + 1, true); else { render(); loadDiscovery(); if (st.mode === 'direct' && st.xa) openOffers(st.xa); else scrollTo($('results')); } };
 for (const b of document.querySelectorAll('[data-edit]')) b.onclick = () => { showStep(+b.dataset.edit, true); scrollTo($('f')); };
-$('oc').onchange = e => { st.oc = e.target.value; st.cur = CURBY[st.oc] || st.cur; fillOA(); fillXA(); render(); };
+$('oc').onchange = e => { st.oc = e.target.value; st.cur = CURBY[st.oc] || 'EUR'; st.curSet = false; fillOA(); fillXA(); render(); };
 $('oa').onchange = e => { st.oa = e.target.value; st.near = []; fillOA(); fillXA(); render(); };
 $('near').onchange = () => { st.near = [...$('near').querySelectorAll('input:checked')].map(i => i.value); render(); };
 $('mCont').onclick = () => { if (st.rmode === 'cont') return; st.rmode = 'cont'; st.dc = byIso[st.dc]?.cont || 'EU'; fillDC(); render(); };
@@ -645,7 +686,7 @@ $('addKid').onclick = () => { st.kids = [...st.kids, { age: 6, seat: true }]; re
 $('kids').onchange = e => { const s = e.target.closest('select[data-k]'); if (!s) return; const i = +s.dataset.k; if (s.dataset.f === 'age') { st.kids[i].age = +s.value; st.kids[i].seat = st.kids[i].age >= 2 ? true : false; } else st.kids[i].seat = s.value === '1'; render(); };
 $('kids').onclick = e => { const b = e.target.closest('button[data-rm]'); if (!b) return; st.kids = st.kids.filter((_, i) => i !== +b.dataset.rm); render(); $('addKid').focus(); };
 $('bud').oninput = e => { st.bud = e.target.value; save(); renderPass(); renderResults(); };
-$('cur').onchange = e => { st.cur = e.target.value; render(); };
+$('cur').onchange = $('cur2').onchange = e => { st.cur = e.target.value; st.curSet = true; render(); };
 for (const b of document.querySelectorAll('[data-scope]')) b.onclick = () => { st.scope = b.dataset.scope; render(); };
 $('prio').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; st.prio = b.dataset.p; st.sort = b.dataset.p; render(); };
 $('bags').onchange = e => { st.bags = +e.target.value; render(); };

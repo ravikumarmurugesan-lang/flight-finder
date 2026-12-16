@@ -26,6 +26,16 @@ Trip types are checked against the travel month using climate averages: beach an
 
 “Plan the days” builds a plan from `js/places.js` for the travellers and dates: arrival and departure days are kept light, families with children under 6 get one outing a day plus rest time, adults get two outings and an evening idea, swimming trips are left out when it's too cool, and rainy months get an indoor backup. Places without notes get a general outline. Each item links to Google Maps.
 
+### Places from Google Maps (optional)
+
+With a Google key, plans also include places from Google Maps (the price helper's `/places` endpoint, Places API (New) Text Search). Without it, plans use our own notes only.
+
+1. In Google Cloud console: create a project, turn on billing, enable **Places API (New)**, create an API key and restrict it to that API.
+2. Set a daily quota for Text Search (for example 150 requests a day) so costs stay inside Google's free monthly usage.
+3. Add it to the Worker as a secret named `GOOGLE_PLACES_KEY` (Cloudflare dashboard → Worker → Settings → Variables and secrets, or `npx wrangler secret put GOOGLE_PLACES_KEY`).
+
+Only destinations the site knows are accepted, only from the site's own address, at most 20 lookups an hour per visitor. Results are not stored by the helper, and each one links to its Google Maps page.
+
 ## Guide pages and search engines
 
 After changing `js/data.js`, `js/places.js` or `js/core.js`, regenerate the pages and commit them:
@@ -33,6 +43,10 @@ After changing `js/data.js`, `js/places.js` or `js/core.js`, regenerate the page
     node tools/build-pages.mjs
 
 Then submit `https://holidayflightfinder.com/sitemap.xml` in Google Search Console (one-off). When you change any script or style, update the `?v=` stamp in `index.html` before regenerating so browsers fetch the new files.
+
+## Dates and currencies
+
+Fares come for your exact dates when Aviasales has them; otherwise only fares within 3 days are shown, each labelled (“leaves 1 day earlier”), and “Search your dates” opens Aviasales with your own dates and travellers. Prices are in the departure country's currency by default (57 currencies); visitors can switch above the results.
 
 ## How prices are shown
 

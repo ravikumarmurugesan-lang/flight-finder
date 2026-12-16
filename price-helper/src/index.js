@@ -7,6 +7,9 @@
 //
 // GET /prices?origins=FRA[,HHN]&d1=2027-01-14[&d2=2027-01-21]&cur=eur[&dest=LCA | &dests=LCA,PFO,...]
 // GET /discover?origins=FRA&d1=...&d2=...&cur=eur[&dests=...]   -> cheapest + most popular destinations
+// GET /places?code=LCA[&kids=1]   -> things to do (Google Places), see places.js
+
+import { places } from './places.js';
 
 const API = 'https://api.travelpayouts.com/aviasales/v3/prices_for_dates';
 const AIRLINES = 'https://api.travelpayouts.com/data/en/airlines.json';
@@ -23,14 +26,21 @@ export default {
     const origin = req.headers.get('Origin') || '';
     const cors = { 'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0], 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Vary': 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (req.method !== 'GET' || !['/prices', '/discover'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
+    if (req.method !== 'GET' || !['/prices', '/discover', '/places'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
+    if (url.pathname === '/places') {
+      // Only the site itself may ask (each call costs money), and each visitor only so often.
+      if (!allowed.includes(origin)) return json({ error: 'forbidden' }, 403, cors);
+      if (limited(req.headers.get('CF-Connecting-IP') || '')) return json({ error: 'rate_limited' }, 429, cors);
+      const r = await places(env, url.searchParams);
+      return json(r.body, r.status, { ...cors, 'Cache-Control': 'private, max-age=3600' });
+    }
     if (!env.TP_TOKEN) return json({ error: 'not_configured' }, 503, cors);
 
     const q = parseQuery(url.searchParams);
     if (q.error) return json({ error: 'bad_request', detail: q.error }, 400, cors);
 
     const cache = (typeof caches !== 'undefined' && caches.default) || null;
-    const key = new Request(url.origin + url.pathname + '?' + [q.origins.join('.'), q.dest, q.dests.join('.'), q.d1, q.d2, q.cur].join('|'));
+    const key = new Request(url.origin + url.pathname + '?' + [CACHE_VER, q.origins.join('.'), q.dest, q.dests.join('.'), q.d1, q.d2, q.cur].join('|'));
     if (cache) { const hit = await cache.match(key); if (hit) return withCors(hit, cors); }
 
     let body;
@@ -45,6 +55,18 @@ export default {
     return res;
   },
 };
+
+// Bump when the response format changes, so cached answers in the old format are not served.
+const CACHE_VER = 'v2';
+
+// A simple per-visitor limit for the paid places endpoint (per Worker instance; best effort).
+const hits = new Map();
+export function limited(ip, now = Date.now(), max = 20) {
+  const h = (hits.get(ip) || []).filter(t => now - t < 3600e3);
+  h.push(now); hits.set(ip, h);
+  if (hits.size > 5000) hits.clear();
+  return h.length > max;
+}
 
 export function parseQuery(p) {
   const list = s => (s || '').toUpperCase().split(',').map(x => x.trim()).filter(Boolean);
@@ -80,21 +102,35 @@ async function rowsFor(env, q, { d1, d2, sorting, dest }) {
   });
 }
 
+// Days between two YYYY-MM-DD dates (absolute).
+const dayGap = (a, b) => Math.abs(Date.parse(String(a).slice(0, 10)) - Date.parse(String(b).slice(0, 10))) / 864e5;
+// How far a fare's dates are from the visitor's: the larger of the two legs, in days.
+export function shiftOf(r, q) {
+  const out = dayGap(r.departure_at, q.d1);
+  const back = q.d2 && r.return_at ? dayGap(r.return_at, q.d2) : 0;
+  return Math.max(out, back);
+}
+export const NEAR_DAYS = 3;
+// Exact dates first; if none were saved, the same month, keeping only fares within NEAR_DAYS of each date.
 async function withMonthFallback(env, q, opts) {
   let rows = await rowsFor(env, q, { ...opts, d1: q.d1, d2: q.d2 });
   let approx = false;
   if (!rows.length) {
     approx = true;
-    rows = await rowsFor(env, q, { ...opts, d1: q.d1.slice(0, 7), d2: q.d2 ? q.d2.slice(0, 7) : '' });
+    const months = [...new Set([q.d1.slice(0, 7), shiftMonth(q.d1, -NEAR_DAYS), shiftMonth(q.d1, NEAR_DAYS)])];
+    rows = [];
+    for (const m of months) rows.push(...await rowsFor(env, q, { ...opts, d1: m, d2: q.d2 ? q.d2.slice(0, 7) : '' }));
+    rows = rows.filter(r => shiftOf(r, q) <= NEAR_DAYS);
   }
   return { rows, approx };
 }
+const shiftMonth = (d, n) => { const t = new Date(Date.parse(d) + n * 864e5); return t.toISOString().slice(0, 7); };
 
 async function prices(env, q) {
   const { rows, approx } = await withMonthFallback(env, q, { sorting: 'price', dest: q.dest });
   const names = await airlines();
-  const offers = rows.sort((a, b) => a.price - b.price).slice(0, 30).map(r => toOffer(r, names, env));
-  return { offers, approx };
+  const offers = rows.sort((a, b) => shiftOf(a, q) - shiftOf(b, q) || a.price - b.price).slice(0, 30).map(r => ({ ...toOffer(r, names, env), shiftDays: shiftOf(r, q) }));
+  return { offers, approx, nearDays: NEAR_DAYS };
 }
 
 async function discover(env, q) {
@@ -107,9 +143,9 @@ async function discover(env, q) {
   const seen = new Set(), pop = [];
   for (const r of popular.rows) { const k = r.destination_airport || r.destination; if (!seen.has(k)) { seen.add(k); pop.push(r); } }
   return {
-    cheapest: [...best.values()].slice(0, 60).map(r => toOffer(r, names, env)),
-    popular: pop.slice(0, 12).map((r, i) => ({ rank: i + 1, ...toOffer(r, names, env) })),
-    approx: cheap.approx,
+    cheapest: [...best.values()].slice(0, 60).map(r => ({ ...toOffer(r, names, env), shiftDays: shiftOf(r, q) })),
+    popular: pop.slice(0, 12).map((r, i) => ({ rank: i + 1, ...toOffer(r, names, env), shiftDays: shiftOf(r, q) })),
+    approx: cheap.approx, nearDays: NEAR_DAYS,
   };
 }
 
