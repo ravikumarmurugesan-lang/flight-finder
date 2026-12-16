@@ -670,7 +670,7 @@ window.addEventListener('afterprint', () => document.body.classList.remove('prin
 
 // ---------------- Passports, visas and the starting airport ----------------
 const regionName = c => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch (e) { return c; } };
-let visa = { pp: '', d: null, asOf: '', state: 'idle' }, passports = [];
+let visa = { pp: '', d: null, asOf: '', state: 'idle' }, passports = [], ppAuto = false;
 async function loadVisa() {
   const pp = st.pp; if (!pp || visa.pp === pp && visa.state !== 'error') return;
   visa = { pp, d: null, asOf: '', state: 'loading' };
@@ -687,7 +687,8 @@ async function loadPassports() {
   try { const j = await (await fetch('visa/index.json' + (VER ? '?' + VER : ''))).json(); passports = j.passports || []; } catch (e) { passports = []; }
   const opts = '<option value="">Choose…</option>' + passports.map(c => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1])).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('');
   $('pp').innerHTML = opts; if ($('pp2')) $('pp2').innerHTML = opts;
-  if (!st.pp && passports.includes(st.oc) && FRESH) st.pp = st.oc;
+  if (st.pp && ppAuto && !passports.includes(st.pp)) st.pp = '';
+  if (!st.pp && passports.includes(st.oc) && FRESH) { st.pp = st.oc; ppAuto = true; }
   $('pp').value = st.pp || ''; save(); loadVisa();
 }
 function visaBadge(a) {
@@ -711,7 +712,7 @@ function renderEntry(a) {
     <p class="hint">Visa data from the Passport Index${visa.asOf ? ', updated ' + esc(fmtD(visa.asOf)) : ''}. Rules change and depend on the reason and length of your trip: always confirm with the destination's official sources or your airline. Beware of unofficial sites that charge extra for online visas.</p>`;
   $('pp2').value = st.pp;
 }
-document.addEventListener('change', e => { if (e.target.id === 'pp' || e.target.id === 'pp2') { st.pp = e.target.value; save(); $('pp').value = st.pp; loadVisa(); render(); } });
+document.addEventListener('change', e => { if (e.target.id === 'pp' || e.target.id === 'pp2') { st.pp = e.target.value; ppAuto = false; save(); $('pp').value = st.pp; loadVisa(); render(); } });
 
 // First visit: start from the airport nearest the visitor (approximate location from the price helper,
 // or the browser's language region). Nothing is stored except the chosen airport in this browser.
@@ -739,7 +740,7 @@ async function locate() {
     st.autoFrom = { c: a.c, city: w.city || '', by };
     fillOA(); fillXA();
   }
-  if (!st.pp && passports.includes(w.country)) { st.pp = w.country; $('pp').value = st.pp; loadVisa(); }
+  if ((!st.pp || ppAuto) && (!passports.length || passports.includes(w.country))) { st.pp = w.country; ppAuto = true; if (passports.length) $('pp').value = st.pp; loadVisa(); }
   render();
 }
 function renderFromNote() {
