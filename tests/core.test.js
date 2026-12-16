@@ -216,3 +216,19 @@ test('day plan: full-day mode has no travel days', () => {
   const g = core.buildAgenda({ acts: [{ id: 'g1', name: 'Some Museum', f: 'si', url: 'https://maps.google.com/?cid=1', src: 'google' }], city: 'X', tags: 's', days: 1, party: { adults: 1, kids: [] } });
   assert.equal(g.days[0].items[0].url, 'https://maps.google.com/?cid=1');
 });
+test('visa levels, free movement, passport validity notes and official links', () => {
+  assert.equal(core.visaInfo('F90', 'GB', 'CY').short, 'Visa-free, up to 90 days');
+  assert.equal(core.visaInfo('F', 'DE', 'ES').short, 'No visa (free movement)');
+  assert.equal(core.visaInfo('T', 'DE', 'US').level, 'apply');
+  assert.equal(core.visaInfo('R', 'IN', 'GB').level, 'hard');
+  assert.equal(core.visaInfo('', 'IN', 'GB'), null);
+  assert.match(core.passportNotes('GB', 'ES', false)[0], /3 months after you leave the Schengen/);
+  assert.match(core.passportNotes('DE', 'FR', false)[0], /national ID card/);
+  assert.match(core.passportNotes('IN', 'TH', true).join(' '), /6 months[\s\S]*Each child/);
+  const links = core.entryLinks('GB', 'US', 'T').map(l => l[1]);
+  assert.deepEqual(links, ['https://esta.cbp.dhs.gov/', 'https://www.gov.uk/foreign-travel-advice', 'https://www.iatatravelcentre.com/']);
+  const visa = require('../visa/IN.json');
+  assert.equal(visa.d.GB, 'R');
+  const sc = core.scoreCandidates([{ a: data.byCode.LHR, distKm: 6700, estMin: 540, price: null }, { a: data.byCode.DXB, distKm: 1900, estMin: 200, price: null }], { exp: [], pp: 'IN', visa: iso => visa.d[iso] });
+  assert.ok(sc[0].issues.includes('Visa needed before you travel'));
+});

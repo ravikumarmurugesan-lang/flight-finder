@@ -109,3 +109,11 @@ test('places: Google results become plan activities; unknown codes, other sites 
   for (let i = 0; i < 20; i++) assert.equal(limited('9.9.9.9', 1000 + i), false);
   assert.equal(limited('9.9.9.9', 2000), true);
 });
+
+import { whereFrom } from '../price-helper/src/index.js';
+test('where: approximate location from Cloudflare, rounded, only for the site', async () => {
+  assert.deepEqual(whereFrom({ country: 'DE', city: 'Mainz', latitude: '49.9929', longitude: '8.2473' }), { country: 'DE', city: 'Mainz', lat: 50, lon: 8.2 });
+  assert.deepEqual(whereFrom(undefined), { country: null, city: null, lat: null, lon: null });
+  const r = await worker.fetch(new Request('https://helper.test/where', { headers: { Origin: 'https://evil.example' } }), env, {});
+  assert.equal(r.status, 403);
+});

@@ -220,17 +220,21 @@ function scoreCandidates(cands, prefs) {
     if (m.hits.length) factors.push('Matches: ' + m.hits.join(', '));
     else if ((prefs.exp || []).some(e => EXP_NAME[e])) issues.push(m.issues[0] || 'Not known for the trip type you chose');
     factors.push(...m.notes.slice(0, 1)); issues.push(...m.issues.filter(x => !issues.includes(x)));
+    const vi = prefs.visa ? visaInfo(prefs.visa(c.a.iso), prefs.pp, c.a.iso) : null;
+    if (vi && vi.level === 'hard') { s -= 10; issues.push('Visa needed before you travel'); }
+    if (vi && vi.level === 'no') { s -= 80; issues.unshift('Entry not allowed for your passport'); }
     s += 25 * (minT / t);
     if (prefs.nonstop) { if (stops === 0) { s += 10; factors.push('Nonstop on the checked fare'); } else if (stops == null) issues.push('Nonstop not confirmed'); else issues.push(stops + ' stop' + (stops > 1 ? 's' : '') + ' on the checked fare'); }
     else if (stops != null) s += stops === 0 ? 8 : stops === 1 ? 3 : 0;
     if (c.price && c.price.perAdultMinor != null && minP) { s += 25 * (minP / c.price.perAdultMinor); }
     if (prefs.maxMin && t > prefs.maxMin) issues.push((actualTime ? 'Journey ' : 'Estimated flight ') + fmtDur(t) + ' is over your limit');
     factors.push((actualTime ? 'Journey ' : 'About ') + fmtDur(t) + (actualTime ? '' : ' nonstop flying (distance estimate)'));
-    return { ...c, fitScore: Math.round(s), match: m.score, factors, issues, time: t, actualTime, stops };
+    return { ...c, fitScore: Math.round(s), match: m.score, factors, issues, time: t, actualTime, stops, visa: vi };
   });
 }
 // Pick up to three recommendations; one destination that wins several categories gets one card with several badges.
 function pickShortlist(scored, prefs) {
+  scored = scored.filter(c => !(c.visa && c.visa.level === 'no'));
   const ok = scored.filter(c => !(prefs.maxMin && c.time > prefs.maxMin) && !(prefs.nonstop && c.stops != null && c.stops > 0));
   let pool = ok.length ? ok : scored;
   // Keep every pick inside the trip type the family asked for, when any destination matches it.
@@ -312,6 +316,69 @@ function buildAgenda(o) {
   const hol = days.filter(d => /-(12-25|01-01)$/.test(d.date));
   if (hol.length) notes.push('Many attractions close or open shorter hours on 25 December and 1 January: keep those days easy.');
   return { days, notes, generic };
+}
+
+// ---------- Passports and visas ----------
+// Codes from visa/<passport>.json: F<days>|F visa-free, A on arrival, T travel authorisation, E e-visa,
+// R visa required, N no admission, H own country. Data: Passport Index (passportindex.org); always point
+// visitors to official sources too.
+const EEA_CH = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH'.split(' '));
+const SCHENGEN = new Set('AT BE BG HR CZ DK EE FI FR DE GR HU IS IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE CH'.split(' '));
+const ETA_LINKS = {
+  US: ['ESTA (official US site)', 'https://esta.cbp.dhs.gov/'],
+  CA: ['eTA (official Canada site)', 'https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/eta.html'],
+  GB: ['UK ETA (GOV.UK)', 'https://www.gov.uk/guidance/apply-for-an-electronic-travel-authorisation-eta'],
+  AU: ['Australian visas (Home Affairs)', 'https://immi.homeaffairs.gov.au/'],
+  NZ: ['NZeTA (Immigration New Zealand)', 'https://www.immigration.govt.nz/new-zealand-visas/visas/visa/nzeta'],
+  IN: ['Indian e-Visa (official site)', 'https://indianvisaonline.gov.in/evisa/'],
+  LK: ['Sri Lanka ETA (official site)', 'https://www.eta.gov.lk/'],
+  TR: ['Turkey e-Visa (official site)', 'https://www.evisa.gov.tr/'],
+  EG: ['Egypt e-Visa (official site)', 'https://visa2egypt.gov.eg/'],
+  KE: ['Kenya eTA (official site)', 'https://www.etakenya.go.ke/']
+};
+const ADVICE = {
+  GB: ['UK foreign travel advice', 'https://www.gov.uk/foreign-travel-advice'],
+  US: ['US State Department country information', 'https://travel.state.gov/content/travel/en/international-travel/International-Travel-Country-Information-Pages.html'],
+  DE: ['Auswärtiges Amt: Reise- und Sicherheitshinweise', 'https://www.auswaertiges-amt.de/de/ReiseUndSicherheit/reise-und-sicherheitshinweise'],
+  IE: ['Ireland travel advice (DFA)', 'https://www.ireland.ie/en/dfa/overseas-travel/advice/'],
+  CA: ['Canada travel advice', 'https://travel.gc.ca/travelling/advisories'],
+  AU: ['Smartraveller (Australia)', 'https://www.smartraveller.gov.au/destinations'],
+  NZ: ['SafeTravel (New Zealand)', 'https://www.safetravel.govt.nz/'],
+  FR: ['Conseils aux voyageurs (France)', 'https://www.diplomatie.gouv.fr/fr/conseils-aux-voyageurs/'],
+  NL: ['Reisadvies (Nederland Wereldwijd)', 'https://www.nederlandwereldwijd.nl/reisadvies']
+};
+// level: ok (no visa), easy (on arrival), apply (online authorisation/e-visa before travel), hard (visa), no, home
+function visaInfo(codeStr, pp, dest) {
+  if (!codeStr) return null;
+  const k = codeStr[0], days = /^F\d+$/.test(codeStr) ? +codeStr.slice(1) : null;
+  const free = EEA_CH.has(pp) && EEA_CH.has(dest);
+  const out = {
+    H: { level: 'home', short: 'Your own country', long: 'This is your passport country.' },
+    F: { level: 'ok', short: free ? 'No visa (free movement)' : days ? `Visa-free, up to ${days} days` : 'Visa-free', long: free ? 'EU, EEA and Swiss citizens can travel here with a valid passport or national ID card.' : `No visa is needed for a holiday${days ? ` of up to ${days} days` : ''}.` },
+    A: { level: 'easy', short: 'Visa on arrival', long: 'You get the visa at the airport when you land; a fee may be charged.' },
+    T: { level: 'apply', short: 'Apply online before you fly (ETA)', long: 'An electronic travel authorisation is needed before you travel, for each traveller including children. It is usually approved quickly online.' },
+    E: { level: 'apply', short: 'e-Visa needed before you fly', long: 'Apply online for an e-Visa before you travel, for each traveller including children. Allow time for approval.' },
+    R: { level: 'hard', short: 'Visa needed before you travel', long: 'You need a visa from the embassy or consulate before you travel. This can take weeks: check before you book.' },
+    N: { level: 'no', short: 'Entry not allowed', long: 'Entry is currently not allowed for this passport.' }
+  }[k];
+  return out ? { ...out, code: codeStr, days } : null;
+}
+// What to check about the passports themselves (well-established rules; details vary).
+function passportNotes(pp, dest, kids) {
+  const n = [];
+  if (EEA_CH.has(pp) && EEA_CH.has(dest)) n.push('A passport or national ID card valid for the whole trip.');
+  else if (SCHENGEN.has(dest)) n.push('Passport valid for at least 3 months after you leave the Schengen area, and issued within the last 10 years. Stays are limited to 90 days in any 180.');
+  else n.push('Many countries ask for a passport valid at least 6 months after you arrive, with a blank page: check the rule for this country before you book.');
+  if (kids) n.push('Each child needs their own passport (or ID card where allowed). A child travelling with only one parent may be asked for the other parent\'s written consent.');
+  n.push('The name on each booking must match the passport exactly.');
+  return n;
+}
+function entryLinks(pp, dest, codeStr) {
+  const l = [];
+  if (codeStr && /^[TE]/.test(codeStr) && ETA_LINKS[dest]) l.push(ETA_LINKS[dest]);
+  if (ADVICE[pp]) l.push(ADVICE[pp]);
+  l.push(['IATA Travel Centre (passport and visa rules airlines use)', 'https://www.iatatravelcentre.com/']);
+  return l;
 }
 
 // ---------- Booking links (built from one route object so label and URL always agree) ----------
@@ -504,7 +571,7 @@ const core = {
   validateParty, seatsOf, peopleOf, partyText, partyCounts,
   comparable, rankOffers, itinKey, groupOffers,
   km, estMinutes, fmtDur, nearbyAirports, originCodes,
-  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, pickShortlist,
+  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
   LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull, dateFit
 };
 if (typeof module === 'object' && module.exports) module.exports = core; else root.FFCORE = core;

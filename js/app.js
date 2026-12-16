@@ -15,8 +15,9 @@ const monthName = s => K.DAY.test(s || '') ? new Date(s + 'T00:00').toLocaleDate
 
 // ---------------- State ----------------
 const KEY = 'ff-state-v2';
-const DEF = { mode: 'discover', oc: 'DE', oa: 'FRA', near: [], rmode: 'cont', dc: 'EU', xc: 'CY', xa: 'LCA', exp: ['beach'], trip: 'rt', d1: addDays(0), d2: addDays(7), hol: '', datesSet: false, adults: 2, kids: [], cab: 'economy', bud: '', scope: 'flights', cur: '', prio: 'value', bags: 0, maxh: '', nonstop: false, seats: false, sort: 'value' };
+const DEF = { pp: '', mode: 'discover', oc: 'DE', oa: 'FRA', near: [], rmode: 'cont', dc: 'EU', xc: 'CY', xa: 'LCA', exp: ['beach'], trip: 'rt', d1: addDays(0), d2: addDays(7), hol: '', datesSet: false, adults: 2, kids: [], cab: 'economy', bud: '', scope: 'flights', cur: '', prio: 'value', bags: 0, maxh: '', nonstop: false, seats: false, sort: 'value' };
 let st = { ...DEF };
+const FRESH = (() => { try { return !localStorage.getItem(KEY); } catch (e) { return false; } })();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') st = { ...st, ...s }; } catch (e) {}
 // Dates start from today unless the visitor picked their own (holiday chip or date field) and they are still ahead.
 if (!st.datesSet || !K.DAY.test(st.d1) || st.d1 < K.ymd(today())) { st.d1 = addDays(0); st.d2 = addDays(7); st.hol = ''; st.datesSet = false; }
@@ -187,7 +188,7 @@ function syncForm() {
   syncParty();
   if (!st.cur) st.cur = CURBY[st.oc] || 'EUR';
   for (const k of ['trip', 'd1', 'd2', 'cab', 'cur', 'maxh', 'sort']) $(k).value = st[k];
-  $('cur2').value = st.cur;
+  $('cur2').value = st.cur; if (passports.length) $('pp').value = st.pp || '';
   $('pax').value = st.adults; $('bags').value = st.bags; $('bud').value = st.bud;
   $('nonstop').checked = !!st.nonstop; $('seats').checked = !!st.seats;
   $('oc').value = st.oc;
@@ -258,7 +259,7 @@ function candidates() {
   return destPool().map(a => { const d = K.km(o, a); return { a, distKm: d, estMin: K.estMinutes(d), price: priceFor(a) }; });
 }
 const travelMonth = () => K.DAY.test(st.d1 || '') ? +st.d1.slice(5, 7) : new Date().getMonth() + 1;
-const prefs = () => ({ exp: st.exp, nonstop: st.nonstop, maxMin: st.maxh ? +st.maxh * 60 : null, month: travelMonth(), clim: CLIM });
+const prefs = () => ({ exp: st.exp, nonstop: st.nonstop, maxMin: st.maxh ? +st.maxh * 60 : null, month: travelMonth(), clim: CLIM, pp: st.pp, visa: iso => (visa.pp === st.pp && visa.d ? visa.d[iso] : null) });
 const typHi = a => CLIM[a.c] ? CLIM[a.c].hi[travelMonth() - 1] : null;
 const climText = a => { const h = typHi(a); return h == null ? '' : `typically ${h}°C in ${K.MONTHS[travelMonth() - 1]}${CLIM[a.c].wet.includes(travelMonth()) ? ', rainy season' : ''}`; };
 const scored = () => K.scoreCandidates(candidates(), prefs());
@@ -306,6 +307,7 @@ function recCard({ c, badges }) {
     <div class="rtop">${badges.map(b => `<span class="badge">${esc(badgeFor(b, c))}</span>`).join('')}</div>
     <h3>${esc(a.city)} <span class="code">${K.originCodes(st)[0]} → ${a.c}</span></h3>
     <p class="hint">${esc(a.country)}${tagsText(a) ? ' · ' + esc(tagsText(a)) : ''}${climText(a) ? ' · <span class="clim">' + esc(climText(a)) + '</span>' : ''} · ${esc(fmtD(st.d1))}${rt() ? ' – ' + esc(fmtD(st.d2)) + ' · ' + K.nightsBetween(st.d1, st.d2) + ' nights' : ''}</p>
+    ${visaBadge(a)}
     ${priceBlock(c, true)}
     <ul class="why">${c.factors.slice(0, 3).map(f => `<li>${esc(f)}</li>`).join('')}</ul>
     <p class="comp"><b>Compromise:</b> ${esc(compromise(c))}</p>
@@ -317,6 +319,7 @@ function destCard(c) {
   return `<article class="dcard">
     <div class="dtop"><h3>${esc(a.city)} <span class="code">${a.c}</span></h3><label class="chk sm"><input type="checkbox" data-cmp="${a.c}" ${on ? 'checked' : ''} ${!on && cmp.size >= 3 ? 'disabled' : ''}> Compare</label></div>
     <p class="hint">${esc(a.country)}${tagsText(a) ? ' · ' + esc(tagsText(a)) : ''}${climText(a) ? ' · <span class="clim">' + esc(climText(a)) + '</span>' : ''}</p>
+    ${visaBadge(a)}
     ${priceBlock(c)}
     <p class="jt">${esc(journeyText(c))}</p>
     <p class="reason"><b>Why:</b> ${esc(c.factors[0] || '')}</p>
@@ -474,6 +477,7 @@ function renderOffers() {
   const a = byCode[offDest], r = routeTo(a), t = tripObj(), p = offerProvider();
   $('offH').textContent = `Flight offers: ${origin().city} → ${a.city}`;
   $('offPlan').dataset.plan = a.c; $('offPlan').textContent = `Plan the days in ${a.city}`;
+  renderEntry(a);
   $('offSub').textContent = `${K.originCodes(st).join('/')} → ${a.c} · ${fmtD(st.d1)}${rt() ? ' – ' + fmtD(st.d2) : ', one way'} · ${K.partyText(party)} · ${st.bags} checked bag${st.bags == 1 ? '' : 's'}${st.seats ? ' · seat choice wanted' : ''}.`;
   const req = { bags: +st.bags, seats: !!st.seats };
   const pricedLabels = new Set((offState.offers || []).map(o => (K.siteLink(o.channel, o.link, r, t) || {}).label));
@@ -589,7 +593,7 @@ function renderResults() {
   $('footNote').textContent = 'Flight times marked “estimate” are worked out from distance for a nonstop flight; they are not schedules. ' + (provider() === 'feed' ? 'Indicative fares are cached prices for one adult from Aviasales searches and can change at any time.' : 'No prices are stored in this page: each search link opens a live search on that site.');
 }
 function render() {
-  syncForm(); save(); renderPass(); renderSites(); renderAir(); calc();
+  syncForm(); save(); renderPass(); renderFromNote(); renderSites(); renderAir(); calc();
   renderResults();
   clearTimeout(discTimer); discTimer = setTimeout(() => loadDiscovery(), 400);
   if (st.mode === 'direct' && st.xa && byCode[st.xa] && offerProvider() !== 'none' && offDest !== st.xa) { offDest = st.xa; $('offerS').hidden = false; }
@@ -663,14 +667,96 @@ $('planPrint').onclick = () => { document.body.classList.add('print-plan'); wind
 $('planCopy').onclick = async () => { try { await navigator.clipboard.writeText(planText()); $('planMsg').textContent = 'Copied.'; } catch (e) { $('planMsg').textContent = 'Copy is blocked here: select the plan and copy it instead.'; } };
 window.addEventListener('afterprint', () => document.body.classList.remove('print-plan'));
 
+
+// ---------------- Passports, visas and the starting airport ----------------
+const regionName = c => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch (e) { return c; } };
+let visa = { pp: '', d: null, asOf: '', state: 'idle' }, passports = [];
+async function loadVisa() {
+  const pp = st.pp; if (!pp || visa.pp === pp && visa.state !== 'error') return;
+  visa = { pp, d: null, asOf: '', state: 'loading' };
+  try {
+    const r = await fetch(`visa/${pp}.json` + (VER ? '?' + VER : ''));
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    if (st.pp !== pp) return;
+    visa = { pp, d: j.d || {}, asOf: j.asOf || '', state: 'ok' };
+  } catch (e) { visa = { pp, d: null, asOf: '', state: 'error' }; }
+  renderResults(); if (offDest) renderEntry(byCode[offDest]);
+}
+async function loadPassports() {
+  try { const j = await (await fetch('visa/index.json' + (VER ? '?' + VER : ''))).json(); passports = j.passports || []; } catch (e) { passports = []; }
+  const opts = '<option value="">Choose…</option>' + passports.map(c => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1])).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('');
+  $('pp').innerHTML = opts; if ($('pp2')) $('pp2').innerHTML = opts;
+  if (!st.pp && passports.includes(st.oc) && FRESH) st.pp = st.oc;
+  $('pp').value = st.pp || ''; save(); loadVisa();
+}
+function visaBadge(a) {
+  if (!st.pp || visa.pp !== st.pp || !visa.d) return '';
+  const v = K.visaInfo(visa.d[a.iso], st.pp, a.iso);
+  return v && v.level !== 'home' ? `<p class="visa v-${v.level}"><span>${esc(v.short)}</span> <small>${esc(regionName(st.pp))} passport</small></p>` : '';
+}
+function renderEntry(a) {
+  const el = $('entry'); if (!a) { el.innerHTML = ''; return; }
+  const kids = party.kids.length > 0;
+  const pick = `<label class="ppick">Passport <select id="pp2">${$('pp').innerHTML}</select></label>`;
+  if (!st.pp) { el.innerHTML = `<h3>Entry requirements for ${esc(a.country)}</h3><p>Choose your passport to check whether you need a visa. ${pick}</p>`; $('pp2').value = ''; return; }
+  const v = visa.pp === st.pp && visa.d ? K.visaInfo(visa.d[a.iso], st.pp, a.iso) : null;
+  const status = visa.state === 'loading' ? '<p class="fmsg"><span class="spin"></span>Checking visa rules…</p>'
+    : v ? `<p class="visa big v-${v.level}"><span>${esc(v.short)}</span></p><p>${esc(v.long)}</p>`
+    : '<p>We have no visa information for this combination. Check the official sources below.</p>';
+  const links = K.entryLinks(st.pp, a.iso, v && v.code).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join('');
+  el.innerHTML = `<h3>Entry requirements for ${esc(a.country)}</h3><p class="hint">For ${esc(regionName(st.pp))} passport holders. ${pick}</p>${status}
+    <ul class="pnotes">${K.passportNotes(st.pp, a.iso, kids).map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    <div class="elinks"><b>Check before you book:</b> ${links}</div>
+    <p class="hint">Visa data from the Passport Index${visa.asOf ? ', updated ' + esc(fmtD(visa.asOf)) : ''}. Rules change and depend on the reason and length of your trip: always confirm with the destination's official sources or your airline. Beware of unofficial sites that charge extra for online visas.</p>`;
+  $('pp2').value = st.pp;
+}
+document.addEventListener('change', e => { if (e.target.id === 'pp' || e.target.id === 'pp2') { st.pp = e.target.value; save(); $('pp').value = st.pp; loadVisa(); render(); } });
+
+// First visit: start from the airport nearest the visitor (approximate location from the price helper,
+// or the browser's language region). Nothing is stored except the chosen airport in this browser.
+let originTouched = false;
+function nearestAirport(w) {
+  const pts = ALL.filter(a => a.c !== 'HHN'), inC = pts.filter(a => a.iso === w.country);
+  if (w.lat != null && w.lon != null) {
+    const here = { la: w.lat, lo: w.lon };
+    const best = l => l.map(a => [K.km(here, a), a]).sort((x, y) => x[0] - y[0])[0];
+    const b = best(inC.length ? inC : pts);
+    if (b && (inC.length || b[0] < 500)) return b[1];
+  }
+  return inC[0] || null;
+}
+async function locate() {
+  let w = null, by = 'location';
+  if (PRICE_API && !FX) {
+    try { const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 2500); const r = await fetch(PRICE_API + '/where', { signal: ac.signal }); clearTimeout(t); if (r.ok) w = await r.json(); } catch (e) {}
+  }
+  if (!w || !w.country) { const reg = (navigator.languages || [navigator.language || '']).map(l => (l.split('-')[1] || '').toUpperCase()).find(r => /^[A-Z]{2}$/.test(r)); if (reg) { w = { country: reg }; by = 'language'; } }
+  if (!w || originTouched) return;
+  const a = nearestAirport(w);
+  if (a && !originTouched) {
+    st.oc = a.iso; st.oa = a.c; st.near = []; st.cur = CURBY[a.iso] || st.cur;
+    st.autoFrom = { c: a.c, city: w.city || '', by };
+    fillOA(); fillXA();
+  }
+  if (!st.pp && passports.includes(w.country)) { st.pp = w.country; $('pp').value = st.pp; loadVisa(); }
+  render();
+}
+function renderFromNote() {
+  const n = $('fromNote'), f = st.autoFrom;
+  if (!f || f.c !== st.oa || !byCode[f.c]) { n.hidden = true; return; }
+  n.hidden = false;
+  n.textContent = f.by === 'location' ? `We picked ${byCode[f.c].city}, the nearest airport we list to ${f.city || 'your approximate location'}. Change it any time.` : `We picked ${byCode[f.c].city} from your browser's language settings. Change it any time.`;
+}
+
 // ---------------- Events ----------------
 for (const b of document.querySelectorAll('.entry-btn')) b.onclick = () => { st.mode = b.dataset.mode; if (st.mode === 'direct') st.exp = st.exp; render(); showStep(1, true); };
 $('prog').onclick = e => { const b = e.target.closest('button[data-go]'); if (b) showStep(+b.dataset.go, true); };
 $('wBack').onclick = () => showStep(step - 1, true);
 $('wNext').onclick = () => { if (step < NSTEP) showStep(step + 1, true); else { render(); loadDiscovery(); if (st.mode === 'direct' && st.xa) openOffers(st.xa); else scrollTo($('results')); } };
 for (const b of document.querySelectorAll('[data-edit]')) b.onclick = () => { showStep(+b.dataset.edit, true); scrollTo($('f')); };
-$('oc').onchange = e => { st.oc = e.target.value; st.cur = CURBY[st.oc] || 'EUR'; st.curSet = false; fillOA(); fillXA(); render(); };
-$('oa').onchange = e => { st.oa = e.target.value; st.near = []; fillOA(); fillXA(); render(); };
+$('oc').onchange = e => { originTouched = true; st.autoFrom = null; st.oc = e.target.value; st.cur = CURBY[st.oc] || 'EUR'; st.curSet = false; fillOA(); fillXA(); render(); };
+$('oa').onchange = e => { originTouched = true; st.autoFrom = null; st.oa = e.target.value; st.near = []; fillOA(); fillXA(); render(); };
 $('near').onchange = () => { st.near = [...$('near').querySelectorAll('input:checked')].map(i => i.value); render(); };
 $('mCont').onclick = () => { if (st.rmode === 'cont') return; st.rmode = 'cont'; st.dc = byIso[st.dc]?.cont || 'EU'; fillDC(); render(); };
 $('mCountry').onclick = () => { if (st.rmode === 'country') return; st.rmode = 'country'; st.dc = C.find(c => c.cont === st.dc && c.iso !== st.oc)?.iso || 'ES'; fillDC(); render(); };
@@ -726,6 +812,8 @@ if (demoAllowed()) {
   s.onload = () => { FX = window.FFFIX; $('demoBanner').hidden = false; $('demoBanner').textContent = 'DEMO MODE: ' + FX.label + ' Remove ?demo=1 to leave.'; if (st.cur !== 'EUR') st.cur = 'EUR'; if (FX.dates[0] >= K.ymd(today())) { st.d1 = FX.dates[0]; st.d2 = FX.dates[1]; st.trip = 'rt'; st.hol = ''; } start(); };
   s.onerror = start; document.head.appendChild(s);
 } else start();
+loadPassports();
+if (FRESH && !QP.has('from')) locate(); else if (QP.has('from')) originTouched = true;
 if (DEEP) setTimeout(() => {
   if (st.mode === 'direct' && byCode[st.xa]) { if (QP.get('plan') === '1') openPlan(st.xa); else openOffers(st.xa); }
   else scrollTo($('results'));

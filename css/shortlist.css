@@ -113,3 +113,17 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
 .plan-ctl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:15px}
 .plan-ctl select{font:15px Barlow,sans-serif;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 @media print{body.print-plan .plan-ctl select{border:0}}
+/* Visa status */
+.visa{margin:4px 0;font-size:13px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.visa span{font-weight:600;border-radius:999px;padding:1px 10px;border:1px solid currentColor}
+.visa small{color:var(--mut)}
+.v-ok{color:light-dark(#0b7a43,#5fd39a)}.v-easy{color:light-dark(#0b6a8a,#6fd0f0)}
+.v-apply{color:light-dark(#9a5b00,#ffc46b)}.v-hard{color:light-dark(#b42318,#ff8a80)}.v-no{color:light-dark(#b42318,#ff8a80)}
+.visa.big{font-size:16px;margin:8px 0 2px}
+.entry{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:6px 0 12px}
+.entry:empty{display:none}
+.entry h3{font-size:20px;margin-bottom:4px}
+.entry p{margin:4px 0}
+.pnotes{margin:8px 0;padding-left:20px;font-size:15px}
+.elinks{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:8px 0}
+.ppick select{font:14px Barlow,sans-serif;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-left:6px;max-width:220px}

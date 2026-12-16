@@ -8,6 +8,7 @@
 // GET /prices?origins=FRA[,HHN]&d1=2027-01-14[&d2=2027-01-21]&cur=eur[&dest=LCA | &dests=LCA,PFO,...]
 // GET /discover?origins=FRA&d1=...&d2=...&cur=eur[&dests=...]   -> cheapest + most popular destinations
 // GET /places?code=LCA[&kids=1]   -> things to do (Google Places), see places.js
+// GET /where                       -> the visitor's approximate location from Cloudflare (country, city, coordinates); nothing is stored
 
 import { places } from './places.js';
 
@@ -26,7 +27,11 @@ export default {
     const origin = req.headers.get('Origin') || '';
     const cors = { 'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0], 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Vary': 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (req.method !== 'GET' || !['/prices', '/discover', '/places'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
+    if (req.method !== 'GET' || !['/prices', '/discover', '/places', '/where'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
+    if (url.pathname === '/where') {
+      if (!allowed.includes(origin)) return json({ error: 'forbidden' }, 403, cors);
+      return json(whereFrom(req.cf), 200, { ...cors, 'Cache-Control': 'private, no-store' });
+    }
     if (url.pathname === '/places') {
       // Only the site itself may ask (each call costs money), and each visitor only so often.
       if (!allowed.includes(origin)) return json({ error: 'forbidden' }, 403, cors);
@@ -66,6 +71,14 @@ export function limited(ip, now = Date.now(), max = 20) {
   h.push(now); hits.set(ip, h);
   if (hits.size > 5000) hits.clear();
   return h.length > max;
+}
+
+// Approximate location Cloudflare derives from the connection (city level at best). Coordinates are
+// rounded to about 10 km; nothing about the visitor is logged or kept.
+export function whereFrom(cf) {
+  const c = cf || {}, num = v => { const n = +v; return Number.isFinite(n) ? Math.round(n * 10) / 10 : null; };
+  const country = /^[A-Z]{2}$/.test(c.country || '') ? c.country : null;
+  return { country, city: typeof c.city === 'string' ? c.city.slice(0, 60) : null, lat: num(c.latitude), lon: num(c.longitude) };
 }
 
 export function parseQuery(p) {

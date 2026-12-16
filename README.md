@@ -44,6 +44,16 @@ After changing `js/data.js`, `js/places.js` or `js/core.js`, regenerate the page
 
 Then submit `https://holidayflightfinder.com/sitemap.xml` in Google Search Console (one-off). When you change any script or style, update the `?v=` stamp in `index.html` before regenerating so browsers fetch the new files.
 
+## Starting airport and visa check
+
+On a first visit (nothing saved, no `?from=` link) the page asks the price helper's `/where` endpoint for the visitor's approximate country and city (Cloudflare's own lookup, rounded, not stored) and picks the nearest listed airport, the country's currency and passport. Without the helper it falls back to the browser language's region. Visitors can change all three.
+
+Visa status comes from the [Passport Index dataset](https://github.com/imorte/passport-index-data) (MIT). To refresh it, clone that repository and run:
+
+    node tools/build-visa.mjs <path>/passport-index-tidy-iso2.csv <YYYY-MM-DD of the data>
+
+This writes `visa/<PASSPORT>.json` for every passport and `visa/index.json`. Destinations needing a visa in advance drop in the ranking, and places that refuse entry are left out. The offers panel shows passport-validity notes and links to the official ETA/eVisa sites, government travel advice and the IATA Travel Centre. It is guidance only, not official advice.
+
 ## Dates and currencies
 
 Fares come for your exact dates when Aviasales has them; otherwise only fares within 3 days are shown, each labelled (“leaves 1 day earlier”), and “Search your dates” opens Aviasales with your own dates and travellers. Prices are in the departure country's currency by default (57 currencies); visitors can switch above the results.
