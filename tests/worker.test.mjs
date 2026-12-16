@@ -1,0 +1,67 @@
+// Run: node --test tests/   (mocks the Travelpayouts API; no network)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { parseQuery, _resetAirlines } from '../price-helper/src/index.js';
+
+const env = { TP_TOKEN: 'test-token', ALLOWED_ORIGINS: 'https://holidayflightfinder.com', MARKER: '' };
+const row = (o, d, price, extra = {}) => ({ origin: 'FRA', origin_airport: o, destination: d, destination_airport: d, price, airline: 'XQ', flight_number: 1, departure_at: '2026-12-23T07:00:00+01:00', return_at: '2026-12-27T12:00:00+02:00', transfers: 0, return_transfers: 0, duration_to: 270, link: '/search/FRA2312LCA27121', ...extra });
+
+function mockFetch(handler) {
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push(String(url));
+    if (String(url).includes('airlines.json')) return new Response(JSON.stringify([{ code: 'XQ', name: 'SunExpress', is_lowcost: false }]));
+    return handler(String(url), init);
+  };
+  return calls;
+}
+const call = path => worker.fetch(new Request('https://helper.test' + path, { headers: { Origin: 'https://holidayflightfinder.com' } }), env, { waitUntil() {} });
+
+test('validates input', () => {
+  const q = s => parseQuery(new URLSearchParams(s));
+  assert.equal(q('origins=FRA&d1=2026-12-23&d2=2026-12-27&cur=eur').error, undefined);
+  assert.equal(q('origins=FRA&d1=2026-12-23&d2=2026-12-20').error, 'dates');
+  assert.equal(q('origins=FR1&d1=2026-12-23').error, 'origins');
+  assert.equal(q('origins=FRA,HHN,MUC,STR,DUS&d1=2026-12-23').error, 'origins');
+});
+
+test('check 7: FRA results never include HHN departures unless asked', async () => {
+  _resetAirlines();
+  mockFetch(() => new Response(JSON.stringify({ success: true, data: [row('FRA', 'LCA', 189), row('HHN', 'PMI', 39)] })));
+  const j = await (await call('/prices?origins=FRA&d1=2026-12-23&d2=2026-12-27&cur=eur')).json();
+  assert.deepEqual(j.offers.map(o => o.originAirport), ['FRA']);
+  assert.match(j.basis, /One adult/);
+  assert.equal(j.offers[0].link, 'https://www.aviasales.com/search/FRA2312LCA27121');
+});
+
+test('check 9: provider timeout or error is reported as unavailable, not "no flights"', async () => {
+  _resetAirlines();
+  mockFetch(() => { const e = new Error('t'); e.name = 'TimeoutError'; throw e; });
+  const r = await call('/prices?origins=FRA&d1=2026-12-23&cur=eur');
+  assert.equal(r.status, 502);
+  assert.equal((await r.json()).error, 'provider_unavailable');
+  mockFetch(() => new Response('oops', { status: 500 }));
+  assert.equal((await call('/discover?origins=FRA&d1=2026-12-23&cur=eur')).status, 502);
+});
+
+test('empty result for exact dates falls back to the month and says so', async () => {
+  _resetAirlines();
+  const calls = mockFetch(url => new Response(JSON.stringify({ success: true, data: url.includes('departure_at=2026-12-23') ? [] : [row('FRA', 'LCA', 199)] })));
+  const j = await (await call('/prices?origins=FRA&dest=LCA&d1=2026-12-23&d2=2026-12-27&cur=eur')).json();
+  assert.equal(j.approx, true);
+  assert.equal(j.offers.length, 1);
+  assert.ok(calls.some(u => u.includes('departure_at=2026-12&')));
+});
+
+test('discover returns cheapest per destination and popular list', async () => {
+  _resetAirlines();
+  mockFetch(url => new Response(JSON.stringify({ success: true, data: url.includes('sorting=route') ? [row('FRA', 'PMI', 149), row('FRA', 'LCA', 189)] : [row('FRA', 'LCA', 189), row('FRA', 'LCA', 250), row('FRA', 'PMI', 149)] })));
+  const j = await (await call('/discover?origins=FRA&d1=2026-12-23&d2=2026-12-27&cur=eur&dests=LCA,PMI')).json();
+  assert.deepEqual(j.cheapest.map(o => [o.dest, o.price]), [['PMI', 149], ['LCA', 189]]);
+  assert.deepEqual(j.popular.map(o => o.dest), ['PMI', 'LCA']);
+});
+
+test('missing token is an explicit not_configured state', async () => {
+  const r = await worker.fetch(new Request('https://helper.test/prices?origins=FRA&d1=2026-12-23'), {}, {});
+  assert.equal(r.status, 503);
+});

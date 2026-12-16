@@ -4,366 +4,116 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flight finder</title>
-<meta name="claude:search" content="A step-by-step flight finder wizard: pick where you fly from, a destination country or whole continent, school-holiday dates, travellers and what matters most (lowest price, best value for families, or shortest journey). It then compares fares from different airlines, including low-cost ones, and highlights one recommended option with the reasons and a Book button, plus a list of all options, links to about fifty booking sites, a low-cost vs full-service cost calculator and an airline directory. Styled like a bright sky-blue airline booking page with a boarding-pass trip summary.">
+<meta name="description" content="Find a holiday destination that fits your family and your budget, then open flight searches with your trip details filled in.">
+<meta name="claude:search" content="Family holiday flight finder: choose a departure airport, a region or exact destination, dates, travellers with children's ages, a budget and trip type. It shortlists destinations (best family fit, lowest checked fare, shortest journey), shows popular and cheapest destinations when a fare feed is connected, labels indicative prices honestly, compares seller offers for one itinerary, and links to booking sites with the trip filled in.">
 <script src="affiliates.js"></script>
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;
---bg:light-dark(#f4f8fc,#0a1626);--ink:light-dark(#0d1b2a,#e8f0f8);--mut:light-dark(#4b5d70,#9fb2c6);
---sky:light-dark(#0a5bd3,#0b3f8f);--sky2:light-dark(#0848a8,#082f6b);--card:light-dark(#fff,#11223a);
---line:light-dark(#d6e2ee,#24405f);--acc:#ff5a36;--accInk:#fff}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
-.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-header{background:linear-gradient(160deg,var(--sky),var(--sky2));color:#fff;padding:28px 0 36px}
-header h1{font-size:clamp(34px,5vw,52px)}
-header p{margin:6px 0 0;color:#d6e6ff;max-width:60ch}
-.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;margin-top:22px;align-items:stretch}
-@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
-form{background:var(--card);color:var(--ink);border-radius:16px;padding:20px;display:grid;gap:14px;box-shadow:0 10px 30px #0003}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
-select,input{font:16px Barlow,sans-serif;padding:10px 12px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
-select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.seg{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{flex:1;border:0;background:transparent;color:var(--ink);font:600 15px Barlow,sans-serif;min-height:42px;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--sky);color:#fff}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:10px;border:0;font:600 16px Barlow,sans-serif;cursor:pointer;text-decoration:none}
-.go{background:var(--acc);color:var(--accInk);font-size:18px}
-.swap{background:transparent;border:1.5px solid var(--line);color:var(--ink);padding:0 12px}
-.route{background:var(--card);color:var(--ink);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;box-shadow:0 10px 30px #0003;position:relative}
-.ptop{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mut)}
-.badge{background:var(--acc);color:#fff;font-weight:600;font-size:13px;padding:3px 10px;border-radius:20px}
-.route svg{width:100%;height:auto;display:block;margin:-6px 0 -10px}
-.codes{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
-.codes b{font:700 clamp(40px,7vw,60px)/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;color:var(--sky)}
-.codes div:last-child b{color:var(--acc)}
-.codes span{display:block;font-size:14px;color:var(--mut)}
-.pdates{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;background:var(--bg);border-radius:12px;padding:12px 14px}
-.pdates small{display:block;font-size:13px;color:var(--mut)}
-.pdates b{display:block;font:700 clamp(19px,4.6vw,24px)/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
-.pdates span{font-size:13px;color:var(--mut)}
-.nights{text-align:center;border-inline:1.5px dashed var(--line);padding:0 10px}
-.nights b{font-size:30px;color:var(--sky)}
-.tear{border-top:2px dashed var(--line);margin:4px -20px;position:relative}
-.tear::before,.tear::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--sky2)}
-.tear::before{left:-10px}.tear::after{right:-10px}
-.stats{display:flex;gap:22px;flex-wrap:wrap}
-.stats div{font-size:13px;color:var(--mut)}.stats strong{display:block;font:700 24px "Barlow Condensed",sans-serif;color:var(--ink)}
-.route .when{color:var(--ink);margin:0;font-size:14px;padding:8px 12px;border-radius:10px;background:var(--bg);border-inline-start:4px solid var(--acc)}
-.route .when:empty{display:none}
-main{padding:28px 0 48px}
-h2{font-size:32px;margin-bottom:6px}
-.sub{color:var(--mut);margin:0 0 16px}
-.best{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-bottom:34px}
-.best a{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px;color:var(--ink);text-decoration:none;display:grid;gap:4px;transition:border-color .15s}
-.best a:hover{border-color:var(--acc)}
-.best a.top{background:var(--acc);border-color:var(--acc);color:#fff}
-.best a.top small{color:#ffe4dc}
-.best h3{font-size:24px}.best small{color:var(--mut);font-size:14px}
-.tools{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
-.tools label{flex:1 1 200px}
-.list{display:grid;gap:10px}
-.item{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center}
-@media(max-width:700px){.item{grid-template-columns:minmax(0,1fr)}}
-.item h3{font-size:24px}.item .c{color:var(--mut);font-size:14px}
-.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--sky)}
-.meta{font-size:15px}.meta b{font-size:18px}
-.links{display:flex;gap:8px;flex-wrap:wrap}
-.links a{font:600 14px Barlow,sans-serif;padding:0 12px;min-height:40px;display:inline-flex;align-items:center;border-radius:8px;border:1.5px solid var(--line);color:var(--ink);text-decoration:none}
-.links a:first-child{background:var(--sky);border-color:var(--sky);color:#fff}
-.links a:hover{border-color:var(--acc)}
-.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:36px}
-.tips div{border-top:3px solid var(--sky);padding-top:10px}
-.tips b{display:block;font:700 20px "Barlow Condensed",sans-serif}
-.note{color:var(--mut);font-size:14px;margin-top:28px}
-.empty{color:var(--mut);padding:20px;text-align:center}
-footer{border-top:1.5px solid var(--line);margin-top:36px;padding:20px 0 8px;font-size:14px;color:var(--mut);display:grid;gap:8px}
-footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a,footer nav button{color:var(--ink)}
-footer nav button{background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
-.cc{position:fixed;inset-inline:12px;bottom:12px;z-index:50;max-width:560px;margin-inline:auto;background:var(--card);color:var(--ink);border:1.5px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:0 12px 40px #0005;display:grid;gap:10px}
-.cc[hidden]{display:none}.cc p{margin:0;font-size:15px}.cc div{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
-section{margin-top:44px}
-.calc{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:18px}
-@media(max-width:820px){.calc{grid-template-columns:minmax(0,1fr)}}
-.cin{display:grid;gap:12px}
-label.chk{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-weight:600}
-label.chk input{width:22px;height:22px;min-height:0;accent-color:var(--sky)}
-details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--sky);min-height:32px}
-details .row{margin-top:8px}
-.cout{display:grid;gap:12px;align-content:start}
-.cbar{display:grid;gap:4px}
-.cbar .lbl{display:flex;justify-content:space-between;gap:8px;font-weight:600}
-.cbar .lbl b{font:700 24px "Barlow Condensed",sans-serif}
-.cbar .trk{height:14px;background:var(--bg);border-radius:7px;overflow:hidden}
-.cbar .trk i{display:block;height:100%;border-radius:7px}
-.cbar small{color:var(--mut);font-size:13px}
-.verdict{font:700 22px/1.2 "Barlow Condensed",sans-serif;padding:12px 14px;border-radius:12px;background:var(--bg);border-inline-start:5px solid var(--acc)}
-.vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px}
-.vs div{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px}
-.vs ul{margin:6px 0 0;padding-inline-start:20px}
-.fares{background:var(--card);border:2px solid var(--sky);border-radius:16px;padding:18px;display:grid;gap:12px}
-.fhead{display:flex;gap:16px;justify-content:space-between;align-items:end;flex-wrap:wrap}
-.fctl{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.fctl label{width:120px}
-.fmsg{margin:0;color:var(--mut)}.fmsg:empty{display:none}
-.ftab{width:100%;border-collapse:collapse}
-.ftab th{text-align:start;font-size:13px;color:var(--mut);font-weight:600;padding:6px 8px;border-bottom:1.5px solid var(--line)}
-.ftab td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-.ftab .p{font:700 24px "Barlow Condensed",sans-serif;white-space:nowrap}
-.ftab tr.cheap .p{color:var(--acc)}
-.ftab small{color:var(--mut)}
-.srcs{font-size:14px;color:var(--mut)}.srcs a{color:var(--sky)}
-@keyframes spin{to{transform:rotate(360deg)}}.spin{display:inline-block;width:16px;height:16px;border:2.5px solid var(--line);border-top-color:var(--acc);border-radius:50%;vertical-align:-3px;margin-inline-end:6px}
-@media(prefers-reduced-motion:no-preference){.spin{animation:spin .8s linear infinite}}
-.links button{font:600 14px Barlow,sans-serif;padding:0 12px;min-height:40px;border-radius:8px;border:1.5px solid var(--acc);background:transparent;color:var(--ink);cursor:pointer}
-.sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-.sites a,.airs a{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);text-decoration:none;display:grid;gap:2px}
-.sites a:hover,.airs a:hover{border-color:var(--acc)}
-.sites b,.airs b{font-size:16px}.sites small,.airs small{color:var(--mut);font-size:13px}
-.sites a.deep{border-color:var(--sky)}
-.grp{font:700 20px "Barlow Condensed",sans-serif;margin:18px 0 8px}
-.airs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
-.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--line);color:var(--ink);margin-inline-end:4px}
-.tag.h{background:var(--acc);color:#fff}
-/* holiday comparison */
-.hcmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,45%),1fr));gap:10px;margin:0 0 18px}
-@media(max-width:480px){.hcard{padding:10px 12px}.hcard .hp{font-size:24px}}
-.hcmp:empty{display:none}
-.hcard{display:grid;gap:4px;text-align:start;border-radius:16px;padding:14px 16px;border:2px solid color-mix(in srgb,var(--hc) 35%,transparent);background:linear-gradient(160deg,var(--ht),var(--card) 85%);color:var(--ink);font:inherit;cursor:pointer;position:relative}
-.hcard[aria-pressed=true]{border-color:var(--hc);box-shadow:0 0 0 3px color-mix(in srgb,var(--hc) 30%,transparent)}
-.hcard .hn{font:700 20px "Barlow Condensed",sans-serif;color:var(--hc)}
-.hcard .hd{font-size:13px;color:var(--mut)}
-.hcard .hp{font:700 30px/1.05 "Barlow Condensed",sans-serif}
-.hcard .hp small{font:500 13px Barlow,sans-serif;color:var(--mut)}
-.hcard .hs{font-size:13px;color:var(--mut)}
-.hcard .hbest{justify-self:start;margin:0;display:inline;background:var(--c-teal);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:12px}
-.hcard[data-h=xmas]{--hc:#c81e3a;--ht:light-dark(#ffe8ec,#3d1219)}.hcard[data-h=easter]{--hc:#7c3aed;--ht:var(--t-violet)}.hcard[data-h=summer]{--hc:#b45309;--ht:var(--t-sun)}.hcard[data-h=winter]{--hc:#0e7490;--ht:var(--t-teal)}
-.hcmph{grid-column:1/-1;font:700 20px "Barlow Condensed",sans-serif;margin:0}
-/* ===== Colourful theme ===== */
-:root{--c-coral:#ff5a36;--c-sun:#ffb020;--c-teal:#0fa89a;--c-violet:#7c3aed;--c-pink:#e83e8c;--c-blue:#0a5bd3;
---t-coral:light-dark(#fff0eb,#3a1d16);--t-sun:light-dark(#fff6e0,#3a2c10);--t-teal:light-dark(#e3f8f5,#0f322f);--t-violet:light-dark(#f1eaff,#261a45);--t-pink:light-dark(#ffeaf3,#3b1628);--t-blue:light-dark(#e8f1ff,#132e52);
---bg:light-dark(#f7f8ff,#0b1224)}
-body{background:
- radial-gradient(900px 500px at 100% 0,light-dark(#ffe9f2,#2a1430) 0,transparent 60%) fixed,
- radial-gradient(800px 600px at 0 100%,light-dark(#e2f7ff,#0b2a3a) 0,transparent 60%) fixed,var(--bg)}
-header{position:relative;overflow:hidden;padding-bottom:70px;
- background:linear-gradient(125deg,#3416a3 0%,#0a5bd3 42%,#0aa6c9 78%,#19c3a3 100%)}
-header::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;right:-120px;top:-170px;
- width:300px;height:300px;right:-60px;top:-110px;background:radial-gradient(circle,#ffe27a 0,#ffc94a 38%,#ffc94a00 70%);mix-blend-mode:screen;opacity:.9;pointer-events:none}
-header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:46px;pointer-events:none;
- background:var(--bg);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 46' preserveAspectRatio='none'%3E%3Cpath d='M0 30 C240 0 480 46 720 24 S1200 0 1440 26 V46 H0Z'/%3E%3C/svg%3E") center/100% 100%;
- mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 46' preserveAspectRatio='none'%3E%3Cpath d='M0 30 C240 0 480 46 720 24 S1200 0 1440 26 V46 H0Z'/%3E%3C/svg%3E") center/100% 100%}
-header .wrap{position:relative;z-index:1}
-.cloud{display:none}@media(min-width:1100px){.cloud{display:block}}.cloud{position:absolute;z-index:0;pointer-events:none;opacity:.22;fill:#fff}
-.hi{background:linear-gradient(90deg,#ffd23f,#ff9f6b);-webkit-background-clip:text;background-clip:text;color:transparent}
-.kick{display:inline-flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.kick span{font:600 13px Barlow,sans-serif;padding:4px 12px;border-radius:20px;background:#ffffff26;color:#fff;border:1px solid #ffffff40}
-form,.route{border-radius:20px;box-shadow:0 18px 40px #1a0b5a40}
-.route{border-top:6px solid var(--c-sun)}
-form.wiz{border-top:6px solid var(--c-pink)}
-/* step dots, one colour each */
-.prog li:nth-child(1){--sc:var(--c-coral)}.prog li:nth-child(2){--sc:var(--c-sun)}.prog li:nth-child(3){--sc:var(--c-teal)}.prog li:nth-child(4){--sc:var(--c-violet)}.prog li:nth-child(5){--sc:var(--c-pink)}
-.prog i{border-color:var(--sc);color:var(--sc)}
-.prog button.done i{background:var(--sc);border-color:var(--sc);color:#fff}
-.prog button[aria-current=step] i{background:var(--sc);border-color:var(--sc);color:#fff;box-shadow:0 0 0 5px color-mix(in srgb,var(--sc) 25%,transparent)}
-.step legend::after{content:"";display:block;width:56px;height:5px;border-radius:3px;margin-top:8px;background:linear-gradient(90deg,var(--c-coral),var(--c-pink),var(--c-violet))}
-.go{background:linear-gradient(135deg,#ff7a2f,#ff4d6d);box-shadow:0 6px 16px #ff4d6d40}
-@media(prefers-reduced-motion:no-preference){.go{transition:transform .15s,box-shadow .15s}.go:hover{transform:translateY(-1px);box-shadow:0 10px 22px #ff4d6d55}}
-.seg button[aria-pressed=true]{background:linear-gradient(135deg,var(--c-violet),var(--c-blue))}
-/* priority cards */
-.opts button{position:relative;padding-inline-start:62px}
-.opts button::before{position:absolute;inset-inline-start:14px;top:50%;translate:0 -50%;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:20px}
-.opts [data-p=cheap]::before{content:"💰";background:var(--t-teal)}
-.opts [data-p=value]::before{content:"👨‍👩‍👧";background:var(--t-violet)}
-.opts [data-p=fast]::before{content:"⚡";background:var(--t-coral)}
-.opts [data-p=cheap][aria-checked=true]{border-color:var(--c-teal);background:var(--t-teal)}
-.opts [data-p=value][aria-checked=true]{border-color:var(--c-violet);background:var(--t-violet)}
-.opts [data-p=fast][aria-checked=true]{border-color:var(--c-coral);background:var(--t-coral)}
-.opts button[aria-checked=true] b::after{color:inherit}
-/* holiday chips by season */
-#hol button{border-width:2px}
-#hol [data-h=xmas]{--hc:#c81e3a;--ht:light-dark(#ffe8ec,#3d1219)}#hol [data-h=xmas]::before{content:"🎄 "}
-#hol [data-h=easter]{--hc:#7c3aed;--ht:var(--t-violet)}#hol [data-h=easter]::before{content:"🐣 "}
-#hol [data-h=summer]{--hc:#b45309;--ht:var(--t-sun)}#hol [data-h=summer]::before{content:"☀️ "}
-#hol [data-h=winter]{--hc:#0e7490;--ht:var(--t-teal)}#hol [data-h=winter]::before{content:"❄️ "}
-#hol button{background:var(--ht);border-color:color-mix(in srgb,var(--hc) 40%,transparent)}
-#hol button[aria-pressed=true]{background:var(--hc);border-color:var(--hc);color:#fff}
-/* section headings */
-.ico{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border-radius:.35em;margin-inline-end:.35em;font-size:.8em;vertical-align:.08em;background:var(--ib,var(--t-blue))}
-/* recommendation */
-.rec{border:0;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(135deg,var(--c-sun),var(--c-coral),var(--c-pink),var(--c-violet)) border-box;border:3px solid transparent;box-shadow:0 16px 36px #ff4d6d26}
-.rec .badge{background:linear-gradient(135deg,var(--c-coral),var(--c-pink))}
-.rprice{background:linear-gradient(160deg,var(--t-sun),var(--t-pink))}
-.why li:nth-child(4n+1)::before{background:var(--c-teal)}.why li:nth-child(4n+2)::before{background:var(--c-violet)}.why li:nth-child(4n+3)::before{background:var(--c-coral)}.why li:nth-child(4n)::before{background:var(--c-blue)}
-/* colourful cards */
-.offer,.best a,.vs div,.calc,.item{border-top-width:4px}
-.offers .offer:nth-of-type(5n+1),.best a:nth-child(5n+1),.list .item:nth-child(5n+1){border-top-color:var(--c-coral)}
-.offers .offer:nth-of-type(5n+2),.best a:nth-child(5n+2),.list .item:nth-child(5n+2){border-top-color:var(--c-sun)}
-.offers .offer:nth-of-type(5n+3),.best a:nth-child(5n+3),.list .item:nth-child(5n+3){border-top-color:var(--c-teal)}
-.offers .offer:nth-of-type(5n+4),.best a:nth-child(5n+4),.list .item:nth-child(5n+4){border-top-color:var(--c-violet)}
-.offers .offer:nth-of-type(5n),.best a:nth-child(5n),.list .item:nth-child(5n){border-top-color:var(--c-pink)}
-.best a.top{background:linear-gradient(135deg,#ff7a2f,#ff4d6d);border-color:transparent}
-.calc{border-top-color:var(--c-teal)}
-.vs div:first-child{border-top-color:var(--c-sun);background:linear-gradient(var(--t-sun),var(--card) 70%)}
-.vs div:last-child{border-top-color:var(--c-violet);background:linear-gradient(var(--t-violet),var(--card) 70%)}
-.sites a,.airs a{border-inline-start:4px solid var(--line)}
-.sites a:nth-child(6n+1),.airs a:nth-child(6n+1){border-inline-start-color:var(--c-coral)}
-.sites a:nth-child(6n+2),.airs a:nth-child(6n+2){border-inline-start-color:var(--c-sun)}
-.sites a:nth-child(6n+3),.airs a:nth-child(6n+3){border-inline-start-color:var(--c-teal)}
-.sites a:nth-child(6n+4),.airs a:nth-child(6n+4){border-inline-start-color:var(--c-violet)}
-.sites a:nth-child(6n+5),.airs a:nth-child(6n+5){border-inline-start-color:var(--c-pink)}
-.sites a:nth-child(6n),.airs a:nth-child(6n){border-inline-start-color:var(--c-blue)}
-@media(prefers-reduced-motion:no-preference){.best a,.sites a,.airs a,.offer{transition:transform .15s,box-shadow .15s,border-color .15s}.best a:hover,.sites a:hover,.airs a:hover,.offer:hover{transform:translateY(-2px);box-shadow:0 10px 22px #3416a31f}}
-.tag.lc{background:var(--t-sun);color:light-dark(#8a4b00,#ffcf7a)}
-.tag.h{background:var(--c-teal)}
-.chips button[aria-pressed=true]{background:linear-gradient(135deg,var(--c-violet),var(--c-blue));border-color:transparent}
-#hol button[aria-pressed=true]{background:var(--hc)}
-/* tips */
-.tips div{border-top:0;background:var(--card);border-radius:16px;padding:16px;box-shadow:0 4px 14px #0000000d}
-.tips div:nth-child(1){background:linear-gradient(160deg,var(--t-coral),var(--card) 80%)}
-.tips div:nth-child(2){background:linear-gradient(160deg,var(--t-sun),var(--card) 80%)}
-.tips div:nth-child(3){background:linear-gradient(160deg,var(--t-teal),var(--card) 80%)}
-.tips div:nth-child(4){background:linear-gradient(160deg,var(--t-violet),var(--card) 80%)}
-.tips div:nth-child(5){background:linear-gradient(160deg,var(--t-pink),var(--card) 80%)}
-.tips b::before{margin-inline-end:6px}
-.tips div:nth-child(1) b::before{content:"🎒"}.tips div:nth-child(2) b::before{content:"📅"}.tips div:nth-child(3) b::before{content:"🗺️"}.tips div:nth-child(4) b::before{content:"🔔"}.tips div:nth-child(5) b::before{content:"✈️"}
-footer{border-top:0;position:relative}
-footer::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c-coral),var(--c-sun),var(--c-teal),var(--c-violet),var(--c-pink))}
-.codes b{background:linear-gradient(135deg,var(--c-violet),var(--c-blue));-webkit-background-clip:text;background-clip:text;color:transparent}
-.codes div:last-child b{background:linear-gradient(135deg,var(--c-coral),var(--c-pink));-webkit-background-clip:text;background-clip:text}
-.nights b{color:var(--c-violet)}
-.tear::before,.tear::after{background:var(--bg)}
-@media(forced-colors:active){.hi,.codes b{color:CanvasText;background:none}}
-
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chips[hidden]{display:none}
-.chips button{font:600 14px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-.chips button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
-@media(prefers-reduced-motion:no-preference){.plane{transition:all .4s}}
-/* wizard */
-.wiz{align-content:start;gap:16px}
-.prog{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.prog button{width:100%;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:4px 0;font:600 13px Barlow,sans-serif;color:var(--mut);cursor:pointer;min-height:44px}
-.prog i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-size:14px;background:var(--card)}
-.prog button.done i{background:var(--sky);border-color:var(--sky);color:#fff}
-.prog button[aria-current=step]{color:var(--ink)}.prog button[aria-current=step] i{border-color:var(--acc);color:var(--acc)}
-.step{border:0;margin:0;padding:0;display:grid;gap:14px;min-height:190px;align-content:start}
-.step[hidden]{display:none}
-.step legend{font:700 clamp(24px,3.4vw,30px)/1.1 "Barlow Condensed",sans-serif;color:var(--ink);padding:0;margin-bottom:12px;outline:none}
-.hint{margin:0;font-size:14px;color:var(--mut)}.hint:empty{display:none}
-.lbl{font-size:14px;font-weight:600;color:var(--mut);margin-bottom:6px}
-.nav{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1.5px solid var(--line);padding-top:14px}
-.nav .go{min-width:150px}
-.opts{display:grid;gap:10px}
-.opts button{display:grid;gap:2px;text-align:start;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font:inherit}
-.opts b{font-size:17px}.opts small{color:var(--mut);font-size:14px}
-.opts button[aria-checked=true]{border-color:var(--sky);background:light-dark(#e8f1ff,#132e52)}
-.opts button[aria-checked=true] b::after{content:" ✓";color:var(--sky)}
-/* results */
-#results h2{font-size:clamp(30px,4vw,40px)}
-.rec{background:var(--card);border:2.5px solid var(--acc);border-radius:18px;padding:18px 20px;display:grid;gap:12px;box-shadow:0 8px 24px #0001}
-.rtop{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.rmain{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:center}
-@media(max-width:760px){.rmain{grid-template-columns:minmax(0,1fr)}}
-.rec h3{font-size:clamp(28px,4vw,38px)}
-.why{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
-.why li{padding-inline-start:26px;position:relative}
-.why li::before{content:"✓";position:absolute;inset-inline-start:0;top:0;width:20px;height:20px;border-radius:50%;background:var(--sky);color:#fff;font-size:12px;display:grid;place-items:center;font-weight:700}
-.rprice{display:grid;gap:6px;justify-items:stretch;text-align:center;background:var(--bg);border-radius:14px;padding:14px}
-.rprice b{font:700 clamp(36px,5vw,48px)/1 "Barlow Condensed",sans-serif;color:var(--acc)}
-.rprice small{color:var(--mut);font-size:13px}.rprice span{font-size:15px}
-.btn.big{min-height:52px;font-size:19px}
-.rprice .swap{font-size:15px}
-#fF{margin:18px 0 8px}
-.offers{display:grid;gap:10px}
-.oh{font-size:22px;margin:6px 0 2px}
-.offer{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.7fr) minmax(0,1fr) auto;gap:12px;align-items:center}
-@media(max-width:760px){.offer{grid-template-columns:minmax(0,1fr) auto}.offer .ob{grid-column:1/-1}}
-.offer b{font-size:17px}.offer small{display:block;color:var(--mut);font-size:13px}
-.offer .op b{font:700 24px "Barlow Condensed",sans-serif}
-.offer .ob{font-size:15px;white-space:nowrap}
-.tag.pick{background:var(--acc);color:#fff}
-.nav .btn{white-space:nowrap}
-@media(max-width:480px){#wStep{display:none}.nav .go{min-width:0;flex:1}}
-.tag.lc{background:light-dark(#fff0e6,#4a2a1a);color:light-dark(#a33a12,#ffb48f)}
-</style>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/shortlist.css">
 </head>
 <body>
+<div class="demo-banner" id="demoBanner" hidden role="status"></div>
 <header>
  <svg class="cloud" viewBox="0 0 200 60" style="width:170px;right:3%;top:24px" aria-hidden="true"><path d="M30 50h140a22 22 0 0 0-6-43 30 30 0 0 0-56-4A24 24 0 0 0 66 20a18 18 0 0 0-36 30z"/></svg>
- <svg class="cloud" viewBox="0 0 200 60" style="width:120px;right:17%;top:96px;opacity:.16" aria-hidden="true"><path d="M30 50h140a22 22 0 0 0-6-43 30 30 0 0 0-56-4A24 24 0 0 0 66 20a18 18 0 0 0-36 30z"/></svg>
  <div class="wrap">
-  <div class="kick"><span>🎄 Christmas</span><span>🐣 Easter</span><span>☀️ Summer</span><span>❄️ Winter break</span></div>
-  <h1>Find the <span class="hi">best flight</span> for your family holiday</h1>
-  <p>Answer five quick questions. We compare prices from airlines and booking sites, then tell you which one to book.</p>
+  <h1>Find a holiday that fits your <span class="hi">family</span> and your <span class="hi">budget</span></h1>
+  <p id="lede">Discover destinations and open flight searches with your trip details.</p>
   <div class="grid">
    <form id="f" class="wiz" novalidate>
-    <ol class="prog" id="prog">
+    <fieldset class="step" data-s="0">
+     <legend>How can we help?</legend>
+     <div class="entry">
+      <button type="button" class="entry-btn" data-mode="discover"><b>Help me choose a destination</b><small>Tell us your budget and what you enjoy. We'll suggest places.</small></button>
+      <button type="button" class="entry-btn" data-mode="direct"><b>I know where I want to go</b><small>Pick the destination airport and compare ways to book it.</small></button>
+     </div>
+    </fieldset>
+    <ol class="prog" id="prog" hidden>
      <li><button type="button" data-go="1"><i>1</i>From</button></li>
      <li><button type="button" data-go="2"><i>2</i>To</button></li>
      <li><button type="button" data-go="3"><i>3</i>When</button></li>
      <li><button type="button" data-go="4"><i>4</i>Who</button></li>
-     <li><button type="button" data-go="5"><i>5</i>Priorities</button></li>
+     <li><button type="button" data-go="5"><i>5</i>Budget</button></li>
     </ol>
-    <fieldset class="step" data-s="1">
+    <fieldset class="step" data-s="1" hidden>
      <legend>Where are you flying from?</legend>
      <div class="row">
       <label>Country<select id="oc"></select></label>
       <label>Airport<select id="oa"></select></label>
      </div>
+     <div id="nearW" hidden>
+      <div class="lbl">Also search nearby airports? (only if you tick them)</div>
+      <div id="near" class="checks"></div>
+     </div>
     </fieldset>
     <fieldset class="step" data-s="2" hidden>
-     <legend>Where do you want to go?</legend>
-     <div style="display:flex;gap:10px;align-items:end">
-      <div class="seg" role="group" aria-label="Destination type" style="flex:1">
+     <legend id="l2">Where would you like to go?</legend>
+     <div id="discW">
+      <div class="seg" role="group" aria-label="Area type">
+       <button type="button" id="mCont" aria-pressed="true">A continent</button>
        <button type="button" id="mCountry" aria-pressed="false">A country</button>
-       <button type="button" id="mCont" aria-pressed="true">A whole continent</button>
       </div>
-      <button type="button" class="btn swap" id="swap" title="Swap origin and destination">⇄ Swap</button>
+      <div class="row" style="margin-top:12px"><label id="dcL">Continent<select id="dc"></select></label></div>
+      <div class="lbl" style="margin-top:12px">What kind of holiday?</div>
+      <div class="chips" id="exp" role="group" aria-label="Kind of holiday"></div>
+      <p class="hint" id="expNote"></p>
      </div>
-     <div class="row">
-      <label id="dcL">Continent<select id="dc"></select></label>
-      <label id="daL">Airport<select id="da"></select></label>
+     <div id="dirW" hidden>
+      <div class="row">
+       <label>Country<select id="xc"></select></label>
+       <label>Airport<select id="xa"></select></label>
+      </div>
      </div>
-     <p class="hint">Not sure where? Choose a continent and "Any airport": we'll find the cheapest places to fly.</p>
     </fieldset>
     <fieldset class="step" data-s="3" hidden>
      <legend>When are you travelling?</legend>
-     <div><div class="lbl">School holidays</div><div class="chips" id="hol" role="group" aria-label="School holiday dates"></div></div>
+     <div><div class="lbl">Typical school-holiday windows (check your school's exact dates)</div><div class="chips" id="hol" role="group" aria-label="Holiday windows"></div>
+      <p class="hint" id="holSrc"></p></div>
      <div class="row">
       <label>Trip<select id="trip"><option value="rt">Return</option><option value="ow">One way</option></select></label>
       <label>Depart<input type="date" id="d1"></label>
       <label id="d2L">Return<input type="date" id="d2"></label>
      </div>
+     <p class="hint" id="nightsHint"></p>
     </fieldset>
     <fieldset class="step" data-s="4" hidden>
      <legend>Who's travelling?</legend>
      <div class="row">
-      <label>Adults (12+)<select id="pax"></select></label>
-      <label>Children (2–11)<select id="ch"></select></label>
-      <label>Infants (under 2)<select id="inf"></select></label>
-     </div>
-     <p id="paxMsg" class="hint" aria-live="polite"></p>
-     <div class="row">
+      <label>Adults<select id="pax"></select></label>
       <label>Cabin<select id="cab"><option value="economy">Economy</option><option value="premiumeconomy">Premium economy</option><option value="business">Business</option><option value="first">First</option></select></label>
      </div>
+     <div>
+      <div class="lbl">Children: age on the day you travel</div>
+      <div id="kids" class="kids"></div>
+      <button type="button" class="btn swap" id="addKid">+ Add a child</button>
+     </div>
+     <p id="paxMsg" class="hint" aria-live="polite"></p>
     </fieldset>
     <fieldset class="step" data-s="5" hidden>
-     <legend>What matters most to you?</legend>
+     <legend>Budget and what matters most</legend>
+     <div class="row">
+      <label>Total budget for everyone<input id="bud" type="number" min="0" step="50" inputmode="numeric" placeholder="e.g. 1100"></label>
+      <label>Currency<select id="cur"></select></label>
+     </div>
+     <div class="seg" role="radiogroup" aria-label="What the budget covers">
+      <button type="button" role="radio" data-scope="flights">Return flights only</button>
+      <button type="button" role="radio" data-scope="holiday">Whole holiday</button>
+     </div>
      <div class="opts" id="prio" role="radiogroup" aria-label="Priority">
-      <button type="button" role="radio" data-p="cheap"><b>Lowest price</b><small>The cheapest ticket, even with stops or extras</small></button>
-      <button type="button" role="radio" data-p="value"><b>Best value for my family</b><small>Bags counted in, fewer stops, less hassle</small></button>
-      <button type="button" role="radio" data-p="fast"><b>Shortest journey</b><small>Fewest stops and hours, for a bit more</small></button>
+      <button type="button" role="radio" data-p="value"><b>Best family fit</b><small>Trip type, journey time, stops and price together</small></button>
+      <button type="button" role="radio" data-p="cheap"><b>Lowest price</b><small>Cheapest checked fare first</small></button>
+      <button type="button" role="radio" data-p="fast"><b>Shortest journey</b><small>Least time travelling</small></button>
      </div>
      <div class="row">
-      <label>Checked bags per person<select id="wb"><option value="0">None, cabin bag only</option><option value="1">1 bag</option><option value="2">2 bags</option></select></label>
-      <label>Show prices in<select id="cur"></select></label>
+      <label>Checked bags for the whole family<select id="bags"></select></label>
+      <label>Longest journey you'd accept<select id="maxh"><option value="">Any</option><option>3</option><option>4</option><option>6</option><option>8</option><option>12</option></select></label>
      </div>
+     <label class="chk"><input type="checkbox" id="nonstop"> Nonstop flights only</label>
+     <label class="chk"><input type="checkbox" id="seats"> We want to choose seats (to sit together)</label>
     </fieldset>
-    <div class="nav">
+    <div class="nav" id="nav" hidden>
      <button type="button" class="btn swap" id="wBack">← Back</button>
      <span id="wStep" class="hint"></span>
      <button type="button" class="btn go" id="wNext">Next →</button>
@@ -383,639 +133,96 @@ footer::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;bord
      <div style="text-align:right" id="rRet"><small>Return</small><b id="rD2">—</b><span id="rD2y"></span></div>
     </div>
     <div class="tear"></div>
-    <div class="stats"><div><strong id="sDist">—</strong>Distance</div><div><strong id="sTime">—</strong>Nonstop flight time</div><div><strong id="sN">—</strong>Destination airports</div></div>
-    <p class="when" id="rWhen"></p>
+    <div class="stats"><div><strong id="sWho">—</strong>Travellers</div><div><strong id="sBud">—</strong>Budget</div><div><strong id="sBags">—</strong>Checked bags</div></div>
+    <div class="edit-row"><button type="button" class="btn swap" data-edit="1">Edit from</button><button type="button" class="btn swap" data-edit="3">Edit dates</button><button type="button" class="btn swap" data-edit="4">Edit travellers</button><button type="button" class="btn swap" data-edit="5">Edit budget</button></div>
    </div>
   </div>
  </div>
 </header>
 <main class="wrap">
  <section id="results" style="margin-top:0">
-  <h2><span class="ico" aria-hidden="true" style="--ib:var(--t-sun)">🏆</span><span id="resH">Your best options</span></h2>
+  <h2><span class="ico" aria-hidden="true" style="--ib:var(--t-sun)">🏆</span><span id="resH">Your shortlist</span></h2>
   <p class="sub" id="resSub"></p>
-  <div id="hcmp" class="hcmp" aria-live="polite"></div>
-  <div id="rec" aria-live="polite"></div>
-  <div class="chips" id="fF" role="group" aria-label="Filter fares" hidden>
-   <button type="button" data-f="" aria-pressed="true">All airlines</button>
-   <button type="button" data-f="L" aria-pressed="false">Low-cost only</button>
-   <button type="button" data-f="F" aria-pressed="false">Full-service only</button>
-  </div>
-  <div id="offers" class="offers"></div>
-  <p class="note" id="resNote"></p>
+  <div class="dstate" id="dstate" role="status"></div>
+  <div id="short" class="short" aria-live="polite"></div>
  </section>
- <h2 style="margin-top:36px"><span class="ico" aria-hidden="true" style="--ib:var(--t-blue)">🔎</span><span id="bestH">Compare on other sites</span></h2>
- <p class="sub">Each one opens with your trip filled in, so you can double-check the price before you book.</p>
- <div class="best" id="best"></div>
- <section id="value" style="margin-top:28px">
-  <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-teal)">⚖️</span>Low-cost or full-service: which is better value?</h2>
-  <p class="sub">A low-cost ticket often looks cheaper, but bags, seats and meals are extra. Enter the two fares you found and see the real total for your group.</p>
-  <div class="calc">
-   <form class="cin" id="calc" onsubmit="return false">
-    <div class="row">
-     <label>Low-cost fare (per person)<input id="cL" type="number" min="0" inputmode="decimal" placeholder="e.g. 250"></label>
-     <label>Full-service fare (per person)<input id="cF" type="number" min="0" inputmode="decimal" placeholder="e.g. 340"></label>
-    </div>
-    <div class="row">
-     <label>Checked bags per person<select id="cB"><option value="0">None (cabin bag only)</option><option value="1" selected>1 bag</option><option value="2">2 bags</option></select></label>
-     <label class="chk"><input type="checkbox" id="cS" checked> Pick seats (to sit together)</label>
-     <label class="chk"><input type="checkbox" id="cM"> Buy meals on board</label>
-    </div>
-    <details><summary>Low-cost extra fees (typical; edit to match the airline)</summary>
+
+ <section id="trendS">
+  <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-pink)">📈</span><span id="trendH">Popular this month</span></h2>
+  <p class="sub" id="trendSub"></p>
+  <div id="trend" class="trend"></div>
+ </section>
+
+ <section id="destS">
+  <div class="dhead">
+   <div><h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-teal)">📍</span><span id="destH">Destinations</span></h2>
+   <p class="sub" id="destSub"></p></div>
+   <label class="sortl">Sort by<select id="sort"><option value="value">Best family fit</option><option value="cheap">Lowest checked fare</option><option value="fast">Shortest journey</option></select></label>
+  </div>
+  <div id="cards" class="cards"></div>
+  <button type="button" class="btn swap" id="more" hidden>Show more destinations</button>
+  <div class="cmpbar" id="cmpBar" hidden><span id="cmpTxt"></span><button type="button" class="btn go" id="cmpGo">Compare</button><button type="button" class="btn swap" id="cmpClr">Clear</button></div>
+  <div id="cmpOut"></div>
+ </section>
+
+ <section id="offerS" hidden>
+  <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-violet)">🧾</span><span id="offH">Flight offers</span></h2>
+  <p class="sub" id="offSub"></p>
+  <div id="offers"></div>
+ </section>
+
+ <section>
+  <details class="moreopts" id="moreOpts">
+   <summary><span class="ico" aria-hidden="true" style="--ib:var(--t-blue)">🔎</span>More search options: booking sites, airlines and a cost calculator</summary>
+   <h3 class="grp" id="cmpH">Compare on travel sites</h3>
+   <p class="sub" id="cmpSub"></p>
+   <div id="sites"></div>
+   <h3 class="grp">Low-cost or full-service: which is better value?</h3>
+   <p class="sub">A low-cost ticket often looks cheaper, but bags and seats are extra. Enter two fares you found for your whole party.</p>
+   <div class="calc">
+    <form class="cin" id="calc" onsubmit="return false">
      <div class="row">
-      <label>Checked bag, per bag per flight<input id="fB" type="number" min="0"></label>
-      <label>Seat, per person per flight<input id="fS" type="number" min="0"></label>
-      <label>Meal, per person per flight<input id="fM" type="number" min="0"></label>
+      <label>Low-cost fare, whole party<input id="cL" type="number" min="0" inputmode="decimal"></label>
+      <label>Full-service fare, whole party<input id="cF" type="number" min="0" inputmode="decimal"></label>
      </div>
-    </details>
-   </form>
-   <div class="cout" id="cOut" aria-live="polite"></div>
-  </div>
-  <div class="vs">
-   <div><b>Low-cost is usually better when…</b><ul><li>the flight is short (under about 4 hours)</li><li>you travel with cabin bags only</li><li>your dates are fixed and you book early</li><li>you don't mind paying to choose seats</li></ul></div>
-   <div><b>Full-service is usually better when…</b><ul><li>the flight is long-haul or overnight</li><li>the family needs checked bags</li><li>children must sit with you</li><li>you have a connection: one ticket protects you if you miss it</li><li>you may need to change dates</li></ul></div>
-  </div>
+     <div class="row">
+      <label>Low-cost: price per checked bag, each way<input id="fB" type="number" min="0" inputmode="decimal"></label>
+      <label>Low-cost: seat choice per person, each way<input id="fS" type="number" min="0" inputmode="decimal"></label>
+     </div>
+     <p class="hint">Use the prices the airline shows. Full-service fares often include one checked bag per person, but check the fare rules.</p>
+    </form>
+    <div class="cout" id="cOut" aria-live="polite"></div>
+   </div>
+   <h3 class="grp">Airline directory</h3>
+   <p class="sub">A general list by home country. It doesn't show which airlines fly your route: use the searches above for that.</p>
+   <div class="tools"><label>Search airlines<input id="aq" placeholder="e.g. Condor, Spain, low-cost"></label></div>
+   <div class="chips" id="al" role="group" aria-label="Alliance filter"></div>
+   <div id="airs"></div>
+  </details>
  </section>
- <section id="lcc" style="margin-top:28px">
-  <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-coral)">🏷️</span>Low-cost airlines for this route</h2>
-  <p class="sub" id="lccSub"></p>
-  <div class="airs" id="lccList"></div>
- </section>
- <h2 style="margin-top:40px"><span class="ico" aria-hidden="true" style="--ib:var(--t-pink)">📍</span>Destination airports</h2>
- <p class="sub" id="listSub"></p>
- <div class="tools"><label>Filter by city, airport or country<input id="q" placeholder="e.g. Paris, LHR, Japan"></label><label style="flex:0 1 200px">Sort by<select id="sort"><option value="dist">Shortest flight</option><option value="far">Longest flight</option><option value="az">Name A–Z</option></select></label></div>
- <div class="list" id="list"></div>
- <section id="compare">
-  <h2><span class="ico" aria-hidden="true" style="--ib:var(--t-violet)">🌐</span><span id="cmpH">Compare on every travel site</span></h2>
-  <p class="sub" id="cmpSub"></p>
-  <div id="sites"></div>
- </section>
- <section id="airlines">
-  <h2><span class="ico" aria-hidden="true" style="--ib:var(--t-blue)">✈️</span>Airlines</h2>
-  <p class="sub" id="airSub">Airlines based in your departure country and your destination are listed first. Booking direct with the airline is often the same price, with easier changes.</p>
-  <div class="tools"><label>Search airlines<input id="aq" placeholder="e.g. Emirates, India, low-cost"></label></div>
-  <div class="chips" id="al" role="group" aria-label="Alliance filter"></div>
-  <div id="airs"></div>
- </section>
+
  <div class="tips">
-  <div><b>School holidays</b>Book Christmas and summer trips 2–4 months ahead. Flying on Christmas Day, or on the first weekday of the break, is often cheaper than the first Saturday. Holiday dates here are typical windows: check your school's calendar.</div>
-  <div><b>Be flexible by a few days</b>Use the calendar or "whole month" view on Google Flights or Skyscanner; shifting by 2–3 days often saves the most.</div>
-  <div><b>Compare nearby airports</b>For a continent, the cheapest route is often to a hub (London, Istanbul, Dubai, Bangkok) plus a short budget hop.</div>
+  <div><b>School holidays</b>Book Christmas and summer trips 2–4 months ahead. Flying on a weekday at the start of the break is often cheaper than the first Saturday.</div>
+  <div><b>Be flexible by a few days</b>Use the calendar view on Google Flights or Skyscanner: shifting by 2–3 days often saves the most.</div>
+  <div><b>Count the extras</b>Bags and seats can turn a cheap fare into an expensive one for a family. Compare the total for everyone.</div>
   <div><b>Set a price alert</b>Google Flights and Kayak can track a route and email you when the fare drops.</div>
-  <div><b>Book with the airline</b>Once you find the fare, check the airline's own site — changes and refunds are easier there.</div>
+  <div><b>Book with the airline</b>Once you find the fare, check the airline's own site: changes and refunds are often easier there.</div>
  </div>
  <p class="note" id="affNote" hidden>Some links on this page are affiliate links: if you book through them, this site may earn a small commission at no extra cost to you. It never changes the order of results. <a href="affiliate-disclosure.html">How this works</a>.</p>
- <p class="note">Fares are not stored in this page: each link opens a live search on that site with your route, dates, passengers and cabin filled in. Distance and flight time are great-circle estimates for a nonstop flight.</p>
- <footer><nav><a href="privacy.html">Privacy policy</a><a href="affiliate-disclosure.html">Affiliate disclosure</a><a href="mailto:contact@holidayflightfinder.com">Contact</a><button type="button" id="ccOpen" hidden>Cookie settings</button></nav><div>Prices and schedules belong to the airlines and booking sites. Always confirm the fare before you pay.</div></footer>
+ <p class="note" id="footNote"></p>
+ <footer><nav><a href="privacy.html">Privacy policy</a><a href="affiliate-disclosure.html">Affiliate disclosure</a><a href="mailto:contact@holidayflightfinder.com">Contact</a><button type="button" id="ccOpen" hidden>Cookie settings</button></nav><div>Prices and schedules belong to the airlines and booking sites. Always confirm the fare, bags and seats before you pay.</div></footer>
 </main>
 <div class="cc" id="cc" role="dialog" aria-labelledby="ccT" hidden>
  <p id="ccT"><b>Cookies for partner links.</b> If you accept, a script from our partner Travelpayouts adds tracking to booking links and may set cookies, so booking sites can credit this site when you book. It never changes the price you pay. <a href="privacy.html#cookies">Details</a></p>
  <div><button type="button" class="btn swap" id="ccNo">Decline</button><button type="button" class="btn go" id="ccYes">Accept</button></div>
 </div>
-<script>
-{
-const CONT={EU:'Europe',AS:'Asia',NA:'North America',SA:'South America',AF:'Africa',OC:'Oceania'};
-// iso, name, continent, airports "IATA|City|lat|lon"
-const C=[
-['US','United States','NA',['JFK|New York|40.64|-73.78','LAX|Los Angeles|33.94|-118.41','ORD|Chicago|41.98|-87.9','SFO|San Francisco|37.62|-122.38','MIA|Miami|25.8|-80.29','ATL|Atlanta|33.64|-84.43','SEA|Seattle|47.45|-122.31','DFW|Dallas|32.9|-97.04','IAD|Washington|38.95|-77.46','BOS|Boston|42.36|-71.01']],
-['CA','Canada','NA',['YYZ|Toronto|43.68|-79.63','YVR|Vancouver|49.19|-123.18','YUL|Montreal|45.47|-73.74','YYC|Calgary|51.13|-114.01']],
-['MX','Mexico','NA',['MEX|Mexico City|19.44|-99.07','CUN|Cancún|21.04|-86.87']],
-['BR','Brazil','SA',['GRU|São Paulo|-23.43|-46.47','GIG|Rio de Janeiro|-22.81|-43.25']],
-['AR','Argentina','SA',['EZE|Buenos Aires|-34.82|-58.54']],
-['CL','Chile','SA',['SCL|Santiago|-33.39|-70.79']],
-['CO','Colombia','SA',['BOG|Bogotá|4.7|-74.15']],
-['PE','Peru','SA',['LIM|Lima|-12.02|-77.11']],
-['GB','United Kingdom','EU',['LHR|London|51.47|-0.45','LGW|London Gatwick|51.15|-0.18','MAN|Manchester|53.35|-2.27','EDI|Edinburgh|55.95|-3.36']],
-['IE','Ireland','EU',['DUB|Dublin|53.42|-6.27']],
-['FR','France','EU',['CDG|Paris|49.01|2.55','NCE|Nice|43.66|7.22','LYS|Lyon|45.73|5.08']],
-['DE','Germany','EU',['FRA|Frankfurt|50.04|8.56','MUC|Munich|48.35|11.79','BER|Berlin|52.37|13.5']],
-['NL','Netherlands','EU',['AMS|Amsterdam|52.31|4.76']],
-['BE','Belgium','EU',['BRU|Brussels|50.9|4.48']],
-['ES','Spain','EU',['MAD|Madrid|40.47|-3.56','BCN|Barcelona|41.3|2.08','PMI|Palma de Mallorca|39.55|2.74']],
-['PT','Portugal','EU',['LIS|Lisbon|38.77|-9.13','OPO|Porto|41.24|-8.68']],
-['IT','Italy','EU',['FCO|Rome|41.8|12.25','MXP|Milan|45.63|8.72','VCE|Venice|45.5|12.35']],
-['CH','Switzerland','EU',['ZRH|Zurich|47.46|8.55','GVA|Geneva|46.24|6.11']],
-['AT','Austria','EU',['VIE|Vienna|48.11|16.57']],
-['GR','Greece','EU',['ATH|Athens|37.94|23.94']],
-['TR','Turkey','EU',['IST|Istanbul|41.26|28.74','AYT|Antalya|36.9|30.8']],
-['SE','Sweden','EU',['ARN|Stockholm|59.65|17.92']],
-['NO','Norway','EU',['OSL|Oslo|60.19|11.1']],
-['DK','Denmark','EU',['CPH|Copenhagen|55.62|12.65']],
-['FI','Finland','EU',['HEL|Helsinki|60.32|24.96']],
-['PL','Poland','EU',['WAW|Warsaw|52.17|20.97','KRK|Kraków|50.08|19.78']],
-['CZ','Czechia','EU',['PRG|Prague|50.1|14.26']],
-['HU','Hungary','EU',['BUD|Budapest|47.44|19.26']],
-['IN','India','AS',['DEL|Delhi|28.56|77.1','BOM|Mumbai|19.09|72.87','BLR|Bengaluru|13.2|77.71','MAA|Chennai|12.99|80.17','HYD|Hyderabad|17.24|78.43','COK|Kochi|10.15|76.4','CCU|Kolkata|22.65|88.45','GOI|Goa|15.38|73.83']],
-['LK','Sri Lanka','AS',['CMB|Colombo|7.18|79.88']],
-['NP','Nepal','AS',['KTM|Kathmandu|27.7|85.36']],
-['BD','Bangladesh','AS',['DAC|Dhaka|23.84|90.4']],
-['PK','Pakistan','AS',['KHI|Karachi|24.91|67.16','LHE|Lahore|31.52|74.4']],
-['MV','Maldives','AS',['MLE|Malé|4.19|73.53']],
-['AE','United Arab Emirates','AS',['DXB|Dubai|25.25|55.36','AUH|Abu Dhabi|24.43|54.65']],
-['QA','Qatar','AS',['DOH|Doha|25.27|51.61']],
-['SA','Saudi Arabia','AS',['RUH|Riyadh|24.96|46.7','JED|Jeddah|21.68|39.16']],
-['CN','China','AS',['PEK|Beijing|40.08|116.58','PVG|Shanghai|31.14|121.81','CAN|Guangzhou|23.39|113.3']],
-['HK','Hong Kong','AS',['HKG|Hong Kong|22.31|113.91']],
-['JP','Japan','AS',['HND|Tokyo|35.55|139.78','KIX|Osaka|34.43|135.24']],
-['KR','South Korea','AS',['ICN|Seoul|37.46|126.44']],
-['TW','Taiwan','AS',['TPE|Taipei|25.08|121.23']],
-['SG','Singapore','AS',['SIN|Singapore|1.36|103.99']],
-['MY','Malaysia','AS',['KUL|Kuala Lumpur|2.75|101.71']],
-['TH','Thailand','AS',['BKK|Bangkok|13.69|100.75','HKT|Phuket|8.11|98.32']],
-['VN','Vietnam','AS',['SGN|Ho Chi Minh City|10.82|106.66','HAN|Hanoi|21.22|105.81']],
-['ID','Indonesia','AS',['CGK|Jakarta|-6.13|106.66','DPS|Bali|-8.75|115.17']],
-['PH','Philippines','AS',['MNL|Manila|14.51|121.02']],
-['AU','Australia','OC',['SYD|Sydney|-33.95|151.18','MEL|Melbourne|-37.67|144.84','BNE|Brisbane|-27.38|153.12','PER|Perth|-31.94|115.97']],
-['NZ','New Zealand','OC',['AKL|Auckland|-37.01|174.79','CHC|Christchurch|-43.49|172.53']],
-['FJ','Fiji','OC',['NAN|Nadi|-17.76|177.44']],
-['ZA','South Africa','AF',['JNB|Johannesburg|-26.14|28.25','CPT|Cape Town|-33.97|18.6']],
-['EG','Egypt','AF',['CAI|Cairo|30.12|31.41']],
-['MA','Morocco','AF',['CMN|Casablanca|33.37|-7.59','RAK|Marrakesh|31.61|-8.04']],
-['KE','Kenya','AF',['NBO|Nairobi|-1.32|36.93']],
-['NG','Nigeria','AF',['LOS|Lagos|6.58|3.32']],
-['ET','Ethiopia','AF',['ADD|Addis Ababa|8.98|38.8']],
-['GH','Ghana','AF',['ACC|Accra|5.61|-0.17']],
-['TZ','Tanzania','AF',['ZNZ|Zanzibar|-6.22|39.22']],
-['MU','Mauritius','AF',['MRU|Mauritius|-20.43|57.68']]
-].map(([iso,name,cont,ap])=>({iso,name,cont,ap:ap.map(s=>{const[c,city,la,lo]=s.split('|');return{c,city,la:+la,lo:+lo,iso,country:name,cont}})}));
-C.sort((a,b)=>a.name.localeCompare(b.name));
-const byIso=Object.fromEntries(C.map(c=>[c.iso,c]));
-const ALL=C.flatMap(c=>c.ap);
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const pad=n=>String(n).padStart(2,'0');
-const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const addDays=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
-const yymmdd=s=>s.slice(2).replace(/-/g,'');
-const km=(a,b)=>{const r=Math.PI/180,dLa=(b.la-a.la)*r,dLo=(b.lo-a.lo)*r;const h=Math.sin(dLa/2)**2+Math.cos(a.la*r)*Math.cos(b.la*r)*Math.sin(dLo/2)**2;return 2*6371*Math.asin(Math.sqrt(h))};
-const hrs=d=>{const t=d/820+0.5;const h=Math.floor(t),m=Math.round((t-h)*60/5)*5;return m===60?`${h+1}h`:`${h}h ${pad(m)}m`};
-const fmtKm=d=>Math.round(d).toLocaleString()+' km';
-
-let st={mode:'cont',oc:'US',oa:'JFK',dc:'EU',da:'',trip:'rt',d1:addDays(30),d2:addDays(37),pax:'1',ch:'0',inf:'0',cab:'economy',sort:'dist',cur:'',prio:'value',wb:'1'};
-try{const s=JSON.parse(localStorage.getItem('ff-state')||'null');if(s)st={...st,...s}}catch(e){}
-if(st.d1<ymd(new Date())){st.d1=addDays(30);st.d2=addDays(37)}
-const save=()=>{try{localStorage.setItem('ff-state',JSON.stringify(st))}catch(e){}};
-
-$('oc').innerHTML=C.map(c=>`<option value="${c.iso}">${esc(c.name)}</option>`).join('');
-$('pax').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<option>${n}</option>`).join('');
-$('ch').innerHTML=[0,1,2,3,4,5,6,7,8].map(n=>`<option>${n}</option>`).join('');
-$('inf').innerHTML=[0,1,2,3,4,5,6,7,8,9].map(n=>`<option>${n}</option>`).join('');
-// keep passengers valid: max 9 seats-plus-laps, at most one lap infant per adult
-const fixPax=()=>{let a=+st.pax,c=+st.ch,i=+st.inf,msg='';
- if(i>a){i=a;msg='Each infant needs an adult to sit with, so infants were limited to the number of adults.'}
- if(a+c+i>9){c=Math.max(0,9-a-i);msg='Airlines allow at most 9 travellers per booking.'}
- st.ch=String(c);st.inf=String(i);$('paxMsg').textContent=msg};
-const nA=()=>+st.pax,nC=()=>+st.ch,nI=()=>+st.inf;
-const CHILD_AGE=8,INF_AGE=1;
-const paxText=()=>[`${nA()} adult${nA()>1?'s':''}`,nC()?`${nC()} child${nC()>1?'ren':''}`:'',nI()?`${nI()} infant${nI()>1?'s':''}`:''].filter(Boolean).join(', ');
-const ages=()=>[...Array(nC()).fill(CHILD_AGE),...Array(nI()).fill(INF_AGE)];
-const fillOA=()=>{const c=byIso[st.oc];$('oa').innerHTML=c.ap.map(a=>`<option value="${a.c}">${esc(a.city)} (${a.c})</option>`).join('');if(!c.ap.some(a=>a.c===st.oa))st.oa=c.ap[0].c;$('oa').value=st.oa};
-const fillDC=()=>{
- if(st.mode==='cont'){$('dcL').firstChild.textContent='To continent';$('dc').innerHTML=Object.entries(CONT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');if(!CONT[st.dc])st.dc='EU'}
- else{$('dcL').firstChild.textContent='To country';$('dc').innerHTML=C.map(c=>`<option value="${c.iso}">${esc(c.name)}</option>`).join('');if(!byIso[st.dc])st.dc='GB'}
- $('dc').value=st.dc;fillDA();
-};
-const dests=()=>st.mode==='cont'?ALL.filter(a=>a.cont===st.dc):byIso[st.dc].ap;
-const fillDA=()=>{const ds=dests().filter(a=>a.c!==st.oa);$('da').innerHTML=`<option value="">Any airport (${ds.length})</option>`+ds.map(a=>`<option value="${a.c}">${esc(a.city)} (${a.c})${st.mode==='cont'?' · '+esc(a.country):''}</option>`).join('');if(!ds.some(a=>a.c===st.da))st.da='';$('da').value=st.da};
-const sync=()=>{fixPax();if(!st.cur)st.cur=CURBY[st.oc]||'USD';$('cur').value=st.cur;for(const k of['trip','d1','d2','pax','ch','inf','cab','sort'])$(k).value=st[k];$('oc').value=st.oc;$('mCountry').setAttribute('aria-pressed',st.mode==='country');$('mCont').setAttribute('aria-pressed',st.mode==='cont');$('d2L').style.display=st.trip==='rt'?'':'none';$('d2').min=st.d1;$('d1').min=ymd(new Date())};
-
-// link builders
-const cabG={economy:'',premiumeconomy:' premium economy',business:' business class',first:' first class'};
-const gq=(from,to)=>{const p=+st.pax;return 'https://www.google.com/travel/flights?q='+encodeURIComponent(`Flights from ${from} to ${to} on ${st.d1}${st.trip==='rt'?' returning '+st.d2:' one way'}${(nA()>1||nC()||nI())?', '+paxText():''}${cabG[st.cab]}`)};
-const skyKids=()=>ages().length?'&childrenv2='+ages().join('%7C'):'';
-const kayPax=()=>(nA()>1||nC()||nI()?'/'+nA()+'adults':'')+(nC()||nI()?'/children-'+[...Array(nC()).fill('11'),...Array(nI()).fill('1L')].join('-'):'');
-const skyCode=iso=>iso==='GB'?'uk':iso.toLowerCase();
-const sky=(from,to)=>`https://www.skyscanner.net/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/${yymmdd(st.d1)}/${st.trip==='rt'?yymmdd(st.d2)+'/':''}?adultsv2=${st.pax}${skyKids()}&cabinclass=${st.cab}&rtn=${st.trip==='rt'?1:0}`;
-const skyAny=from=>`https://www.skyscanner.net/transport/flights-from/${from.toLowerCase()}/${yymmdd(st.d1)}/${st.trip==='rt'?yymmdd(st.d2)+'/':''}?adultsv2=${st.pax}${skyKids()}&cabinclass=${st.cab}&rtn=${st.trip==='rt'?1:0}`;
-const kay=(from,to)=>`https://www.kayak.com/flights/${from}-${to}/${st.d1}${st.trip==='rt'?'/'+st.d2:''}${st.cab==='economy'?'':'/'+st.cab}${kayPax()}?sort=price_a`;
-const kiwiCab={economy:'ECONOMY',premiumeconomy:'PREMIUM_ECONOMY',business:'BUSINESS',first:'FIRST_CLASS'};
-const kiwi=(from,to)=>`https://www.kiwi.com/en/search/results/${from}/${to}/${st.d1}/${st.trip==='rt'?st.d2:'no-return'}?adults=${st.pax}&children=${st.ch}&infants=${st.inf}&cabinClass=${kiwiCab[st.cab]}-false&sortBy=price`;
-
-// more deep-link builders
-const rt=()=>st.trip==='rt';
-const kayLike=host=>(f,t)=>`https://www.${host}/flight-search/${f}-${t}/${st.d1}${rt()?'/'+st.d2:''}${st.cab==='economy'?'':'/'+st.cab}${kayPax()}?sort=price_a`;
-const mdy=s=>`${s.slice(5,7)}/${s.slice(8)}/${s.slice(0,4)}`;
-const expLike=host=>(f,t)=>`https://www.${host}/Flights-Search?trip=${rt()?'roundtrip':'oneway'}&leg1=from:${f},to:${t},departure:${mdy(st.d1)}TANYT${rt()?`&leg2=from:${t},to:${f},departure:${mdy(st.d2)}TANYT`:''}&passengers=adults:${st.pax}${ages().length?`,children:${ages().length}[${ages().join(';')}]`:''}${nI()?',infantinlap:Y':''}&options=cabinclass:${st.cab==='premiumeconomy'?'premium':st.cab}&mode=search`;
-const ddmm=s=>s.slice(8)+s.slice(5,7);
-const cabW={economy:'economy',premiumeconomy:'premium-economy',business:'business',first:'first'};
-const cabB={economy:'ECONOMY',premiumeconomy:'PREMIUM_ECONOMY',business:'BUSINESS',first:'FIRST'};
-const cabT={economy:'y',premiumeconomy:'s',business:'c',first:'f'};
-// name, region, deep link builder (from IATA,to IATA) or homepage
-const SITES=[
- ['Search engines that compare everything',[
-  ['Google Flights','Every airline, price graph',(f,t)=>gq(f,t)],
-  ['Skyscanner','Airlines + agents worldwide',(f,t)=>sky(f,t)],
-  ['Kayak','Global metasearch',(f,t)=>kay(f,t)],
-  ['Momondo','Often finds agent deals',kayLike('momondo.com')],
-  ['Cheapflights','Kayak network',kayLike('cheapflights.com')],
-  ['Kiwi.com','Self-transfer combos',null,'kiwi.com'],
-  ['Aviasales','Strong for Asia & Europe',(f,t)=>`https://www.aviasales.com/search/${f}${ddmm(st.d1)}${t}${rt()?ddmm(st.d2):''}${st.pax}${nC()||nI()?st.ch+st.inf:''}`],
-  ['Wego','Middle East & Asia',(f,t)=>`https://www.wego.com/flights/searches/${f}-${t}/${st.d1}${rt()?':'+st.d2:''}/${cabW[st.cab]}/${st.pax}a:${st.ch}c:${st.inf}i`],
-  ['Skiplagged','Hidden-city fares',(f,t)=>`https://skiplagged.com/flights/${f}/${t}/${st.d1}${rt()?'/'+st.d2:''}?adults=${st.pax}&children=${+st.ch+ +st.inf}`],
-  ['Dohop','Connections across airlines',null,'dohop.com'],
-  ['Hopper','Price prediction (app)',null,'hopper.com'],
-  ['Google Travel Explore','Map of cheapest places',null,'google.com/travel/explore']
- ]],
- ['Online travel agencies (global)',[
-  ['Expedia','Flights + hotel bundles',expLike('expedia.com')],
-  ['Booking.com Flights','Flights.booking.com',(f,t)=>`https://flights.booking.com/flights/${f}.AIRPORT-${t}.AIRPORT/?type=${rt()?'ROUNDTRIP':'ONEWAY'}&adults=${st.pax}${ages().length?'&children='+ages().join(','):''}&cabinClass=${cabB[st.cab]}&depart=${st.d1}${rt()?'&return='+st.d2:''}&sort=CHEAPEST`],
-  ['Trip.com','Global, strong in Asia',(f,t)=>`https://www.trip.com/flights/showfarefirst?dcity=${f.toLowerCase()}&acity=${t.toLowerCase()}&ddate=${st.d1}${rt()?'&rdate='+st.d2:''}&triptype=${rt()?'rt':'ow'}&class=${cabT[st.cab]}&quantity=${st.pax}&childqty=${st.ch}&babyqty=${st.inf}`],
-  ['Priceline','US agency',null,'priceline.com'],
-  ['Orbitz','Expedia group',expLike('orbitz.com')],
-  ['Travelocity','Expedia group',expLike('travelocity.com')],
-  ['CheapTickets','Expedia group',expLike('cheaptickets.com')],
-  ['Hotwire','Discount bundles',null,'hotwire.com'],
-  ['CheapOair','US agency',null,'cheapoair.com'],
-  ['OneTravel','US agency',null,'onetravel.com'],
-  ['Agoda Flights','Asia-Pacific',null,'agoda.com/flights'],
-  ['Opodo','Europe',null,'opodo.com'],
-  ['eDreams','Europe',null,'edreams.com'],
-  ['Gotogate','Europe & worldwide',null,'gotogate.com'],
-  ['Mytrip','Worldwide',null,'mytrip.com'],
-  ['lastminute.com','Europe',null,'lastminute.com'],
-  ['ebookers','Europe, Expedia group',expLike('ebookers.com')],
-  ['StudentUniverse','Student fares',null,'studentuniverse.com'],
-  ['Flight Centre','Agency with shops',null,'flightcentre.com']
- ]],
- ['Regional booking sites',[
-  ['MakeMyTrip','India',null,'makemytrip.com'],
-  ['Cleartrip','India & Gulf',null,'cleartrip.com'],
-  ['Yatra','India',null,'yatra.com'],
-  ['ixigo','India',null,'ixigo.com'],
-  ['EaseMyTrip','India',null,'easemytrip.com'],
-  ['Goibibo','India',null,'goibibo.com'],
-  ['Almosafer','Middle East',null,'almosafer.com'],
-  ['Rehlat','Middle East',null,'rehlat.com'],
-  ['Traveloka','Southeast Asia',null,'traveloka.com'],
-  ['tiket.com','Indonesia',null,'tiket.com'],
-  ['Ctrip','China',null,'ctrip.com'],
-  ['Fliggy','China',null,'fliggy.com'],
-  ['Despegar','Latin America',null,'despegar.com'],
-  ['Decolar','Brazil',null,'decolar.com'],
-  ['Travelstart','Africa',null,'travelstart.com'],
-  ['Webjet','Australia & NZ',null,'webjet.com.au'],
-  ['Wotif','Australia, Expedia group',expLike('wotif.com')],
-  ['ebookers.ch','Switzerland',null,'ebookers.ch']
- ]]
-];
-const XC={PA:['Panama','NA'],TT:['Trinidad & Tobago','NA'],IS:['Iceland','EU'],LV:['Latvia','EU'],HR:['Croatia','EU'],RS:['Serbia','EU'],RO:['Romania','EU'],LU:['Luxembourg','EU'],BH:['Bahrain','AS'],OM:['Oman','AS'],KW:['Kuwait','AS'],JO:['Jordan','AS'],IL:['Israel','AS'],LB:['Lebanon','AS'],BN:['Brunei','AS'],UZ:['Uzbekistan','AS'],KZ:['Kazakhstan','AS'],MN:['Mongolia','AS'],PF:['French Polynesia','OC'],PG:['Papua New Guinea','OC'],RW:['Rwanda','AF'],DZ:['Algeria','AF'],TN:['Tunisia','AF'],SC:['Seychelles','AF'],CI:["Côte d'Ivoire",'AF'],TG:['Togo','AF'],UG:['Uganda','AF']};
-const cInfo=iso=>byIso[iso]?[byIso[iso].name,byIso[iso].cont]:XC[iso]||[iso,''];
-const ALN={S:'Star Alliance',O:'oneworld',T:'SkyTeam',L:'Low-cost'};
-// name|country|alliance|website
-const AIR=`American Airlines|US|O|aa.com;Delta Air Lines|US|T|delta.com;United Airlines|US|S|united.com;Alaska Airlines|US|O|alaskaair.com;JetBlue|US||jetblue.com;Southwest|US|L|southwest.com;Spirit|US|L|spirit.com;Frontier|US|L|flyfrontier.com;Hawaiian Airlines|US||hawaiianairlines.com;Allegiant|US|L|allegiantair.com;Sun Country|US|L|suncountry.com;Breeze Airways|US|L|flybreeze.com;Air Canada|CA|S|aircanada.com;WestJet|CA||westjet.com;Porter Airlines|CA||flyporter.com;Flair Airlines|CA|L|flyflair.com;Air Transat|CA||airtransat.com;Aeroméxico|MX|T|aeromexico.com;Volaris|MX|L|volaris.com;Viva Aerobus|MX|L|vivaaerobus.com;Copa Airlines|PA|S|copaair.com;Caribbean Airlines|TT||caribbean-airlines.com;Avianca|CO|S|avianca.com;LATAM|CL||latamairlines.com;JetSMART|CL|L|jetsmart.com;Sky Airline|CL|L|skyairline.com;GOL|BR|L|voegol.com.br;Azul|BR||voeazul.com.br;Aerolíneas Argentinas|AR|T|aerolineas.com.ar;British Airways|GB|O|britishairways.com;Virgin Atlantic|GB|T|virginatlantic.com;easyJet|GB|L|easyjet.com;Jet2|GB|L|jet2.com;TUI Airways|GB||tui.co.uk;Aer Lingus|IE||aerlingus.com;Ryanair|IE|L|ryanair.com;Air France|FR|T|airfrance.com;Corsair|FR||flycorsair.com;French bee|FR|L|frenchbee.com;KLM|NL|T|klm.com;Transavia|NL|L|transavia.com;Lufthansa|DE|S|lufthansa.com;Eurowings|DE|L|eurowings.com;Condor|DE||condor.com;Discover Airlines|DE||discover-airlines.com;SWISS|CH|S|swiss.com;Edelweiss|CH||flyedelweiss.com;Austrian Airlines|AT|S|austrian.com;Brussels Airlines|BE|S|brusselsairlines.com;Luxair|LU||luxair.lu;Iberia|ES|O|iberia.com;Vueling|ES|L|vueling.com;Air Europa|ES|T|aireuropa.com;Volotea|ES|L|volotea.com;Iberia Express|ES|L|iberiaexpress.com;TAP Air Portugal|PT|S|flytap.com;ITA Airways|IT|T|ita-airways.com;Neos|IT||neosair.it;Aegean Airlines|GR|S|aegeanair.com;Sky Express|GR||skyexpress.gr;Turkish Airlines|TR|S|turkishairlines.com;Pegasus|TR|L|flypgs.com;SunExpress|TR||sunexpress.com;AJet|TR|L|ajet.com;SAS|SE|T|flysas.com;Norwegian|NO|L|norwegian.com;Widerøe|NO||wideroe.no;Finnair|FI|O|finnair.com;Icelandair|IS||icelandair.com;PLAY|IS|L|flyplay.com;LOT Polish Airlines|PL|S|lot.com;Smartwings|CZ||smartwings.com;Wizz Air|HU|L|wizzair.com;airBaltic|LV||airbaltic.com;Croatia Airlines|HR|S|croatiaairlines.com;Air Serbia|RS||airserbia.com;TAROM|RO|T|tarom.ro;Emirates|AE||emirates.com;Etihad Airways|AE||etihad.com;flydubai|AE|L|flydubai.com;Air Arabia|AE|L|airarabia.com;Qatar Airways|QA|O|qatarairways.com;Saudia|SA|T|saudia.com;flynas|SA|L|flynas.com;flyadeal|SA|L|flyadeal.com;Riyadh Air|SA||riyadhair.com;Gulf Air|BH||gulfair.com;Oman Air|OM|O|omanair.com;SalamAir|OM|L|salamair.com;Kuwait Airways|KW||kuwaitairways.com;Jazeera Airways|KW|L|jazeeraairways.com;Royal Jordanian|JO|O|rj.com;El Al|IL||elal.com;Middle East Airlines|LB|T|mea.com.lb;Air India|IN|S|airindia.com;IndiGo|IN|L|goindigo.in;Air India Express|IN|L|airindiaexpress.com;SpiceJet|IN|L|spicejet.com;Akasa Air|IN|L|akasaair.com;SriLankan Airlines|LK|O|srilankan.com;Biman Bangladesh|BD||biman-airlines.com;US-Bangla Airlines|BD||usbair.com;PIA|PK||piac.com.pk;Airblue|PK||airblue.com;Nepal Airlines|NP||nepalairlines.com.np;Buddha Air|NP||buddhaair.com;Maldivian|MV||maldivian.aero;Singapore Airlines|SG|S|singaporeair.com;Scoot|SG|L|flyscoot.com;Cathay Pacific|HK|O|cathaypacific.com;HK Express|HK|L|hkexpress.com;Japan Airlines|JP|O|jal.co.jp;ANA|JP|S|ana.co.jp;Peach|JP|L|flypeach.com;ZIPAIR|JP|L|zipair.net;Korean Air|KR|T|koreanair.com;Asiana Airlines|KR|S|flyasiana.com;Jeju Air|KR|L|jejuair.net;T'way Air|KR|L|twayair.com;Air China|CN|S|airchina.com;China Eastern|CN|T|ceair.com;China Southern|CN||csair.com;Hainan Airlines|CN||hainanairlines.com;Xiamen Airlines|CN|T|xiamenair.com;Sichuan Airlines|CN||sichuanair.com;Spring Airlines|CN|L|ch.com;EVA Air|TW|S|evaair.com;China Airlines|TW|T|china-airlines.com;STARLUX|TW||starlux-airlines.com;Thai Airways|TH|S|thaiairways.com;Bangkok Airways|TH||bangkokair.com;Thai AirAsia|TH|L|airasia.com;Thai Lion Air|TH|L|lionairthai.com;Malaysia Airlines|MY|O|malaysiaairlines.com;AirAsia|MY|L|airasia.com;AirAsia X|MY|L|airasia.com;Batik Air|MY||batikair.com;Garuda Indonesia|ID|T|garuda-indonesia.com;Lion Air|ID|L|lionair.co.id;Citilink|ID|L|citilink.co.id;Philippine Airlines|PH||philippineairlines.com;Cebu Pacific|PH|L|cebupacificair.com;Vietnam Airlines|VN|T|vietnamairlines.com;VietJet Air|VN|L|vietjetair.com;Bamboo Airways|VN||bambooairways.com;Royal Brunei|BN||flyroyalbrunei.com;Uzbekistan Airways|UZ||uzairways.com;Air Astana|KZ||airastana.com;MIAT Mongolian|MN||miat.com;Qantas|AU|O|qantas.com;Jetstar|AU|L|jetstar.com;Virgin Australia|AU||virginaustralia.com;Rex Airlines|AU||rex.com.au;Air New Zealand|NZ|S|airnewzealand.com;Fiji Airways|FJ|O|fijiairways.com;Air Tahiti Nui|PF||airtahitinui.com;Air Niugini|PG||airniugini.com.pg;Ethiopian Airlines|ET|S|ethiopianairlines.com;EgyptAir|EG|S|egyptair.com;Kenya Airways|KE|T|kenya-airways.com;Royal Air Maroc|MA|O|royalairmaroc.com;Air Arabia Maroc|MA|L|airarabia.com;South African Airways|ZA||flysaa.com;FlySafair|ZA|L|flysafair.co.za;Airlink|ZA||flyairlink.com;RwandAir|RW||rwandair.com;Air Mauritius|MU||airmauritius.com;Air Peace|NG||flyairpeace.com;Air Tanzania|TZ||airtanzania.co.tz;Air Algérie|DZ||airalgerie.dz;Tunisair|TN||tunisair.com;Air Seychelles|SC||airseychelles.com;Air Côte d'Ivoire|CI||aircotedivoire.com;ASKY Airlines|TG||flyasky.com;Uganda Airlines|UG||ugandairlines.com;Africa World Airlines|GH||flyaw.com`.split(';').map(s=>{const[n,iso,al,w]=s.split('|');const[cn,ct]=cInfo(iso);return{n,iso,al,w,cn,ct}});
-let alF='';
-const renderSites=(o,t)=>{
- $('cmpH').textContent=t?`Compare ${o.c} → ${t.c} on every travel site`:'Compare on every travel site';
- $('cmpSub').textContent=t?`${o.city} to ${t.city}, ${st.d1}${rt()?' – '+st.d2:' one way'}, ${paxText()}. Blue-bordered sites open with your search filled in; the rest open their homepage. Pick another airport with “All sites” in the list above.`:'Pick a destination airport to compare.';
- if(!t){$('sites').innerHTML='';return}
- const oSlug=slug(o.city.replace(/ Gatwick$/,''))+'-'+slug(byIso[o.iso].name),tSlug=slug(t.city.replace(/ Gatwick$/,''))+'-'+slug(t.country);
- $('sites').innerHTML=SITES.map(([g,list])=>`<div class="grp">${g}</div><div class="sites">${list.map(([n,d,fn,home])=>{const u=n==='Kiwi.com'?kiwi(oSlug,tSlug):fn?fn(o.c,t.c):'https://www.'+home;return`<a class="${fn||n==='Kiwi.com'?'deep':''}" href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)} ↗</b><small>${esc(d)}${fn||n==='Kiwi.com'?' · search filled in':''}</small></a>`}).join('')}</div>`).join('');
-};
-const renderAir=(o)=>{
- const dCont=st.mode==='cont'?st.dc:byIso[st.dc].cont,dIso=st.mode==='country'?st.dc:'';
- const q=$('aq').value.trim().toLowerCase();
- const list=AIR.filter(a=>(!alF||a.al===alF)&&(!q||(a.n+' '+a.cn+' '+(ALN[a.al]||'')+' '+CONT[a.ct]).toLowerCase().includes(q)));
- const g1=list.filter(a=>a.iso===o.iso),g2=list.filter(a=>a.iso!==o.iso&&(dIso?a.iso===dIso:a.ct===dCont)),rest=list.filter(a=>!g1.includes(a)&&!g2.includes(a));
- const card=a=>`<a href="https://www.${esc(a.w)}" target="_blank" rel="noopener"><b>${esc(a.n)} ↗</b><small>${esc(a.cn)} · ${esc(a.w)}</small><span>${a.al?`<span class="tag${a.al==='L'?'':' h'}">${ALN[a.al]}</span>`:''}</span></a>`;
- const grp=(h,l)=>l.length?`<div class="grp">${esc(h)} (${l.length})</div><div class="airs">${l.map(card).join('')}</div>`:'';
- const destName=dIso?byIso[dIso].name:CONT[dCont];
- $('airs').innerHTML=(grp(`Based in ${byIso[o.iso].name}`,g1)+grp(`Based in ${destName}`,g2)+grp('More airlines worldwide',rest))||'<div class="empty">No airlines match.</div>';
-};
-$('al').innerHTML=[['','All'],...Object.entries(ALN)].map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${k===''}">${v}</button>`).join('');
-$('al').onclick=e=>{const b=e.target.closest('button');if(!b)return;alF=b.dataset.k;for(const x of $('al').children)x.setAttribute('aria-pressed',x===b);render()};
-$('aq').oninput=()=>render();
-
-// ---- School holiday presets (typical windows; exact dates vary by school)
-const easter=y=>{const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)};
-const plus=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
-const nice=d=>d.toLocaleDateString(undefined,{day:'numeric',month:'short'});
-const holidays=()=>{
- const today=new Date();today.setHours(0,0,0,0);const y=today.getFullYear();
- const o=ALL.find(a=>a.c===st.oa);const south=o&&o.la<-10;
- const next=f=>{let r=f(y);if(r[0]<today)r=f(y+1);return r};
- return[
-  ['xmas','Christmas',next(Y=>[new Date(Y,11,20),new Date(Y+1,0,3)])],
-  ['easter','Easter',next(Y=>{const E=easter(Y);return[plus(E,-9),plus(E,8)]})],
-  ['summer','Summer',south?next(Y=>[new Date(Y,11,18),new Date(Y+1,0,25)]):next(Y=>[new Date(Y,6,18),new Date(Y,7,15)])],
-  ['winter','Winter break',south?next(Y=>[new Date(Y,6,4),new Date(Y,6,19)]):next(Y=>[new Date(Y,1,13),new Date(Y,1,22)])]
- ];
-};
-const renderHol=()=>{$('hol').innerHTML=holidays().map(([k,n,[a,b]])=>`<button type="button" data-h="${k}" aria-pressed="${st.hol===k&&st.d1===ymd(a)}">${n} · ${nice(a)} – ${nice(b)}</button>`).join('')};
-$('hol').onclick=e=>{const b=e.target.closest('button[data-h]');if(!b)return;const h=holidays().find(x=>x[0]===b.dataset.h);st.hol=h[0];st.d1=ymd(h[2][0]);st.d2=ymd(h[2][1]);st.trip='rt';render()};
-const holName=()=>{const h=holidays().find(x=>x[0]===st.hol&&ymd(x[2][0])===st.d1);return h?h[1]:''};
-
-// ---- Low-cost airlines for the route
-const HUBS=['AE','OM','KW','SA','TR','QA'];
-const LONGLCC=['AirAsia X','Scoot','ZIPAIR','French bee','PLAY','Norwegian','Jetstar','flydubai','Air Arabia','Pegasus','AJet','flynas','Jazeera Airways','SalamAir','Air India Express','IndiGo','Wizz Air'];
-const routeLcc=o=>{
- const dCont=st.mode==='cont'?st.dc:byIso[st.dc].cont,dIso=st.mode==='country'?st.dc:'';
- const oCont=byIso[o.iso].cont,L=AIR.filter(a=>a.al==='L');
- const inDest=a=>dIso?a.iso===dIso:a.ct===dCont;
- const g1=L.filter(a=>a.iso===o.iso),g2=L.filter(a=>a.iso!==o.iso&&inDest(a));
- const used=new Set([...g1,...g2]);
- const g3=oCont===dCont?L.filter(a=>!used.has(a)&&a.ct===oCont):L.filter(a=>!used.has(a)&&LONGLCC.includes(a.n)&&(a.ct===oCont||a.ct===dCont||HUBS.includes(a.iso)));
- return{g1,g2,g3,destName:dIso?byIso[dIso].name:CONT[dCont],intl:oCont!==dCont};
-};
-const renderLcc=o=>{
- const{g1,g2,g3,destName,intl}=routeLcc(o);
- const card=(a,why)=>`<a href="https://www.${esc(a.w)}" target="_blank" rel="noopener"><b>${esc(a.n)} ↗</b><small>${esc(a.cn)} · ${esc(why)}</small></a>`;
- const all=[...g1.map(a=>card(a,'based in your country')),...g2.map(a=>card(a,`based in ${destName}`)),...g3.map(a=>card(a,intl?'long-haul or via a hub':'flies within the region'))];
- $('lccSub').textContent=all.length?`Budget airlines that serve ${o.city} or ${destName}, or connect them through a hub. Some budget airlines don't show up on every comparison site, so check their own sites too. Kiwi.com also combines them into self-transfer trips.`:'No budget airlines in the directory match this route.';
- $('lccList').innerHTML=all.join('');
-};
-
-// ---- Prices: compare offers and recommend one
-const CURS=['USD','EUR','GBP','INR','AED','AUD','CAD','SGD','JPY','CNY','CHF','ZAR','BRL','MXN','SAR','THB','MYR','NZD'];
-const CURBY={US:'USD',GB:'GBP',IN:'INR',AE:'AED',AU:'AUD',CA:'CAD',SG:'SGD',JP:'JPY',CN:'CNY',CH:'CHF',ZA:'ZAR',BR:'BRL',MX:'MXN',SA:'SAR',TH:'THB',MY:'MYR',NZ:'NZD',FR:'EUR',DE:'EUR',ES:'EUR',IT:'EUR',NL:'EUR',BE:'EUR',PT:'EUR',IE:'EUR',AT:'EUR',GR:'EUR',FI:'EUR'};
-$('cur').innerHTML=CURS.map(c=>'<option>'+c+'</option>').join('');
-// airport -> city code used by price feeds
-const CITY={JFK:'NYC',LHR:'LON',LGW:'LON',CDG:'PAR',FCO:'ROM',MXP:'MIL',IAD:'WAS',ORD:'CHI',ARN:'STO',HND:'TYO',KIX:'OSA',ICN:'SEL',PEK:'BJS',PVG:'SHA',CGK:'JKT',GRU:'SAO',GIG:'RIO',EZE:'BUE',YYZ:'YTO',YUL:'YMQ',CMN:'CAS'};
-const cityOf=c=>CITY[c]||c;
-const PRICE_API=(typeof window.PRICE_API==='string'?window.PRICE_API:'').replace(/\/$/,'');
-let fKey='',offers=null,offMeta={},fFilt='',fAbort=null,sampleFn=null,canSearch=false,loading=false,autoT=0;
-const routeKey=()=>[st.oa,st.mode,st.dc,st.da,st.trip,st.d1,st.trip==='rt'?st.d2:'',st.cab,st.cur].join('|');
-const fareCtx=()=>{const o=ALL.find(a=>a.c===st.oa);const sel=st.da?ALL.find(a=>a.c===st.da):null;const reg=st.mode==='cont'?CONT[st.dc]:byIso[st.dc].name;return{o,sel,reg}};
-const fmtMoney=(n,c)=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:c,maximumFractionDigits:0}).format(n)}catch(e){return Math.round(n)+' '+c}};
-const fmtDur=m=>m>0?Math.floor(m/60)+'h'+(m%60?' '+String(m%60).padStart(2,'0')+'m':''):'';
-const parseDur=t=>{const m=String(t||'').match(/(\d+)\s*h(?:\D+(\d+))?/i);return m?(+m[1])*60+(+(m[2]||0)):null};
-const nameFor=code=>{const a=ALL.find(x=>x.c===code)||ALL.find(x=>cityOf(x.c)===code);return a?a.city+' ('+code+')':code};
-const fmtD=x=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(x||''))return x||'';return new Date(x+'T00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})};
-const okUrl=u=>typeof u==='string'&&/^https:\/\//.test(u);
-const PRIO={cheap:'Lowest price',value:'Best value for my family',fast:'Shortest journey'};
-// score offers by the traveller's priority; extras estimated from the calculator's fees
-const extrasPP=f=>{const fl=rt()?2:1,bags=+st.wb||0,fb=+$('fB').value||0;return f.lowCost&&f.bag!==true?bags*fb*fl:0};
-const scored=()=>{
- const list=(offers||[]).filter(f=>f.price>0).map(f=>({...f,est:f.price+extrasPP(f)}));
- if(!list.length)return list;
- const minP=Math.min(...list.map(f=>f.est)),durs=list.map(f=>f.durMin).filter(x=>x>0),minD=durs.length?Math.min(...durs):0;
- for(const f of list){const stops=f.stops??1,dur=f.durMin||minD||600;
-  f.score=st.prio==='cheap'?f.est+stops*0.01*minP:st.prio==='fast'?(dur/(minD||dur))*minP*0.7+stops*0.25*minP+f.est*0.3:f.est+stops*0.12*minP+(f.lowCost?0.04*minP:0)}
- return list.sort((a,b)=>a.score-b.score);
-};
-const why=(f,list)=>{
- const out=[],m=v=>fmtMoney(v,st.cur),cheapest=Math.min(...list.map(x=>x.est)),fastest=Math.min(...list.map(x=>x.durMin||1e9)),fewest=Math.min(...list.map(x=>x.stops??9));
- if(f.est===cheapest)out.push(st.wb>0?'Cheapest option once checked bags are added':'Cheapest option we found');
- else out.push(m(f.est-cheapest)+' more than the cheapest, but '+(f.stops<fewest+1&&f.stops!==undefined&&f.stops<=fewest?'with fewer stops':'better on '+PRIO[st.prio].toLowerCase()));
- if(f.stops===0)out.push('Nonstop flight');else if(f.stops!=null)out.push(f.stops+' stop'+(f.stops>1?'s':'')+(f.stops===fewest?', the fewest available':''));
- if(f.durMin&&f.durMin===fastest)out.push('Shortest journey time ('+fmtDur(f.durMin)+')');
- if(f.lowCost)out.push(f.bag===true?'Low-cost airline, checked bag included':st.wb>0?'Low-cost airline: we added about '+m(extrasPP(f))+' per person for bags':'Low-cost airline, fine with cabin bags only');
- else out.push('Full-service airline: checked bag and meals usually included');
- return out;
-};
-const offerHtml=(f,i,list,top)=>{const m=v=>fmtMoney(v,st.cur),ppl=nA()+nC(),tags=[];if(f===top)tags.push('<span class="tag pick">Our pick</span>');
- if(f.est===Math.min(...list.map(x=>x.est)))tags.push('<span class="tag h">Cheapest</span>');
- if(f.durMin&&f.durMin===Math.min(...list.map(x=>x.durMin||1e9)))tags.push('<span class="tag">Fastest</span>');
- tags.push(f.lowCost===true?'<span class="tag lc">Low-cost</span>':f.lowCost===false?'<span class="tag">Full-service</span>':'');
- return '<div class="offer"><div class="oa"><b>'+esc(f.airline||'Several airlines')+'</b><div>'+tags.join('')+'</div><small>'+esc(f.dest||'')+(f.dep?' · '+esc(fmtD(f.dep))+(f.ret?' → '+esc(fmtD(f.ret)):''):'')+'</small></div>'
- +'<div class="ot"><b>'+(f.stops===0?'Nonstop':f.stops!=null?f.stops+' stop'+(f.stops>1?'s':''):'—')+'</b><small>'+(f.durMin?fmtDur(f.durMin):'')+'</small></div>'
- +'<div class="op"><b>'+m(f.price)+'</b><small>per adult'+(f.est>f.price?' · ≈'+m(f.est)+' with bags':'')+'</small><small>≈'+m(f.est*ppl)+' for '+ppl+(ppl>1?' people':' person')+'</small></div>'
- +(okUrl(f.link)?'<a class="btn '+(f===top?'go':'swap')+' ob" href="'+esc(f.link)+'" target="_blank" rel="noopener">Book on '+esc(f.via||'site')+' ↗</a>':'')+'</div>'};
-const renderOffers=()=>{
- const{o,sel,reg}=fareCtx(),m=v=>fmtMoney(v,st.cur),ppl=nA()+nC();
- let list=scored();
- if(!list.length){renderFallback(offers?'We couldn\u2019t find recent prices for these exact dates.':'');return}
- const best=list[0];
- if(fFilt==='L')list=list.filter(f=>f.lowCost===true);if(fFilt==='F')list=list.filter(f=>f.lowCost!==true);
- $('resH').textContent='Your best options';
- $('resSub').textContent=(sel?o.city+' to '+sel.city:o.city+' to '+reg)+' · '+paxText()+' · sorted for: '+PRIO[st.prio].toLowerCase()+'.';
- $('rec').innerHTML='<div class="rec"><div class="rtop"><span class="badge">Recommended for you</span><span class="hint">'+esc(PRIO[st.prio])+'</span></div>'
-  +'<div class="rmain"><div><h3>'+esc(best.airline||'Best fare')+'</h3><p class="hint">'+esc(best.dest||'')+(best.dep?' · '+esc(fmtD(best.dep))+(best.ret?' → '+esc(fmtD(best.ret)):''):'')+(best.stops!=null?' · '+(best.stops===0?'nonstop':best.stops+' stop'+(best.stops>1?'s':'')):'')+(best.durMin?' · '+fmtDur(best.durMin):'')+'</p>'
-  +'<ul class="why">'+why(best,scored()).map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>'
-  +'<div class="rprice"><b>'+m(best.price)+'</b><small>per adult</small><span>≈ '+m(best.est*ppl)+' total for '+ppl+(ppl>1?' people':' person')+(best.est>best.price?', incl. bags':'')+'</span>'
-  +(okUrl(best.link)?'<a class="btn go big" href="'+esc(best.link)+'" target="_blank" rel="noopener">Book on '+esc(best.via||'site')+' ↗</a>':'')
-  +'<a class="btn swap" href="'+esc(gq(o.c,best.code||(sel?sel.c:reg)))+'" target="_blank" rel="noopener">Double-check on Google Flights ↗</a></div></div></div>';
- $('fF').hidden=false;
- $('offers').innerHTML=list.length?'<h3 class="oh">Compare all '+list.length+' options</h3>'+list.map((f,i)=>offerHtml(f,i,list,best)).join(''):'<div class="empty">No fares in this filter.</div>';
- $('resNote').textContent=(offMeta.approx?'No prices were saved for your exact dates, so these are for nearby dates in the same month. ':'')+(offMeta.source==='feed'?'Prices come from recent searches by other travellers and are refreshed often. ':'Prices were found on the web just now. ')+'The final price is confirmed on the booking site and can change. Children\u2019s fares are often a little lower than adults\u2019.';
-};
-// no prices: recommend the best site to search, by trip type and priority
-const renderFallback=(msg)=>{
- const{o,sel,reg}=fareCtx(),oSlug=slug(o.city.replace(/ Gatwick$/,''))+'-'+slug(byIso[o.iso].name),tSlug=sel?slug(sel.city.replace(/ Gatwick$/,''))+'-'+slug(sel.country):slug(reg);
- let pick;
- if(!sel)pick=['Kiwi.com',kiwi(oSlug,tSlug),['Searches every airport in '+reg+' at once and shows the cheapest places first','Mixes low-cost and full-service airlines to find combinations others miss','Ideal when you\u2019re flexible about where to go']];
- else if(st.prio==='cheap')pick=['Kiwi.com',kiwi(oSlug,tSlug),['Combines low-cost airlines into routes other sites don\u2019t show','Often the lowest headline price for '+o.c+' → '+sel.c,'Check the self-transfer rules before booking']];
- else if(st.prio==='fast')pick=['Google Flights',gq(o.c,sel.c),['Sort by duration and filter to nonstop in one tap','Shows every airline on the route, books direct with the airline','Price graph shows if nearby dates are cheaper']];
- else pick=['Google Flights',gq(o.c,sel.c),['Filter by checked bags so prices include them','Books direct with the airline: easiest changes for families','Price graph shows cheaper days around '+(holName()||'your dates')]];
- $('resH').textContent=sel?'Where to book '+o.c+' → '+sel.c:'Where to search: '+o.city+' to '+reg;
- $('resSub').textContent=paxText()+' · '+PRIO[st.prio].toLowerCase()+'.';
- $('rec').innerHTML=(msg?'<p class="fmsg">'+esc(msg)+'</p>':'')+'<div class="rec"><div class="rtop"><span class="badge">Recommended for you</span><span class="hint">Best place to search for this trip</span></div>'
-  +'<div class="rmain"><div><h3>'+pick[0]+'</h3><ul class="why">'+pick[2].map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>'
-  +'<div class="rprice">'+(canSearch?'<button type="button" class="btn swap" id="claudeGo">Find live prices with Claude</button>':'')+'<a class="btn go big" href="'+esc(pick[1])+'" target="_blank" rel="noopener">Search on '+pick[0]+' ↗</a><small>Opens with your trip filled in</small></div></div></div>';
- $('fF').hidden=true;$('offers').innerHTML='';$('resNote').textContent='';
- const cg=document.getElementById('claudeGo');if(cg)cg.onclick=()=>fetchOffers(true);
-};
-const showLoading=()=>{$('rec').innerHTML='<div class="rec"><p class="fmsg"><span class="spin"></span>Comparing prices from airlines and booking sites…</p></div>';$('offers').innerHTML='';$('fF').hidden=true;$('resNote').textContent=''};
-const fetchOffers=async(force)=>{
- const key=routeKey();
- if(!force&&key===fKey&&offers){renderOffers();return}
- if(!PRICE_API&&!(force&&sampleFn)){fKey=key;offers=null;renderFallback('');return}
- fAbort?.abort();fAbort=new AbortController();fKey=key;offers=null;showLoading();
- const{o,sel,reg}=fareCtx();
- try{
-  if(PRICE_API){
-   const q=feedQuery(st.d1,rt()?st.d2:'');
-   const r=await fetch(PRICE_API+'/prices?'+q,{signal:fAbort.signal});if(!r.ok)throw new Error('http '+r.status);
-   const j=await r.json();if(routeKey()!==key)return;
-   offers=(j.offers||[]).map(f=>({airline:String(f.airlineName||f.airline||''),lowCost:f.lowCost===true?true:f.lowCost===false?false:null,price:+f.price,stops:Number.isFinite(+f.stops)?+f.stops:null,durMin:+f.durMin||null,dep:String(f.dep||''),ret:String(f.ret||''),dest:nameFor(String(f.dest||'')),code:String(f.dest||''),link:String(f.link||''),via:'Aviasales',bag:null}));
-   offMeta={approx:!!j.approx,source:'feed'};
-  }else{
-   const{g1,g2,g3}=routeLcc(o),lccNames=[...g1,...g2,...g3].slice(0,10).map(a=>a.n).join(', ');
-   const dest=sel?sel.city+' ('+sel.c+'), '+sel.country:'anywhere in '+reg;
-   const prompt='You are a flight fare researcher. Search the web for current flight prices.\nTrip: from '+o.city+' ('+o.c+'), '+byIso[o.iso].name+' to '+dest+'.\nDeparture '+st.d1+(rt()?', return '+st.d2:', one way')+'. Passengers: '+paxText()+'. Cabin: '+st.cab+'.\n'+(sel?'Find the best fares on this route from different airlines and booking sites.':'Find the cheapest destinations in '+reg+' from '+o.c+': the best fare to up to 8 different destination cities.')+'\nInclude full-service and low-cost airlines (for example '+(lccNames||'relevant budget airlines')+'). Set lowCost true for budget airlines, and checkedBagIncluded true only if the quoted fare includes a checked bag.\nPrices per adult, '+(rt()?'round trip':'one way')+', in '+st.cur+'. Never invent a fare: only prices found in a source, with its https URL.\nReply with ONLY JSON: {"fares":[{"destination":"City (IATA)","airline":"name","lowCost":true,"price":123,"checkedBagIncluded":false,"stops":0,"duration":"7h 30m","date":"YYYY-MM-DD","sourceName":"site","sourceUrl":"https://..."}]} at most 12, cheapest first.';
-   const r=await sampleFn(prompt,{webSearch:true,modelTier:'default',signal:fAbort.signal,cache:true});
-   const mm=String(r.text||'').match(/\{[\s\S]*\}/),j=mm?JSON.parse(mm[0]):{};if(routeKey()!==key)return;
-   offers=(Array.isArray(j.fares)?j.fares:[]).map(f=>({airline:String(f.airline||''),lowCost:f.lowCost===true?true:f.lowCost===false?false:null,price:+f.price,stops:Number.isFinite(+f.stops)?+f.stops:null,durMin:parseDur(f.duration),dep:String(f.date||''),ret:'',dest:String(f.destination||(sel?sel.city:'')),code:'',link:String(f.sourceUrl||''),via:String(f.sourceName||'site'),bag:f.checkedBagIncluded===true?true:f.checkedBagIncluded===false?false:null}));
-   offMeta={approx:false,source:'web'};
-  }
-  renderOffers();fillFromFares();
- }catch(e){
-  if(e?.name==='AbortError')return;fKey='';offers=null;
-  renderFallback(e?.code==='not_granted'?'Price search needs your permission. Press the button again and allow it.':e?.code==='rate_limited'?'Too many searches right now. Try again in a minute.':'Live prices aren\u2019t available right now.');
- }
-};
-const resetOffers=()=>{if(routeKey()===fKey&&offers){renderOffers();return}clearTimeout(autoT);if(PRICE_API)autoT=setTimeout(()=>fetchOffers(),700);else{fKey=routeKey();offers=null;renderFallback('')}};
-$('fF').onclick=e=>{const b=e.target.closest('button');if(!b)return;fFilt=b.dataset.f;for(const x of $('fF').children)x.setAttribute('aria-pressed',x===b);renderOffers()};
-$('cur').onchange=e=>{st.cur=e.target.value;for(const k of['fB','fS','fM'])edited.delete(k);render()};
-(async()=>{try{const c=window.claude;if(!c?.use)return;const sm=await c.use('sample');if(!sm)return;const lim=await sm.limits?.();if(!lim?.webSearch)return;sampleFn=sm;canSearch=true;if(!offers)renderFallback('')}catch(e){}})();
-
-// ---- Cheapest fare for each school holiday, side by side
-const HICO={xmas:'🎄',easter:'🐣',summer:'☀️',winter:'❄️'};
-const hCache=new Map();let hKey='';
-const feedQuery=(d1,d2)=>{const{o,sel}=fareCtx(),q=new URLSearchParams({origin:cityOf(o.c),d1,cur:st.cur.toLowerCase()});if(d2)q.set('d2',d2);
- if(sel)q.set('dest',cityOf(sel.c));else q.set('dests',[...new Set(dests().filter(a=>a.c!==o.c).map(a=>cityOf(a.c)))].join(','));return q};
-const cheapestOf=j=>{const l=(j.offers||[]).filter(f=>+f.price>0).map(f=>({price:+f.price,airline:String(f.airlineName||f.airline||''),lowCost:f.lowCost===true,stops:+f.stops,dest:String(f.dest||'')})).map(f=>({...f,est:f.price+(f.lowCost?(+st.wb||0)*(+$('fB').value||0)*2:0)}));return l.sort((a,b)=>a.est-b.est)[0]||null};
-const renderHcmp=()=>{
- const H=holidays(),m=v=>fmtMoney(v,st.cur),ppl=nA()+nC();
- const rows=H.map(([k,n,[a,b]])=>({k,n,a,b,r:hCache.get(routeKeyFor(k,a,b))}));
- const priced=rows.filter(x=>x.r&&x.r.f),low=priced.length?Math.min(...priced.map(x=>x.r.f.est)):null;
- $('hcmp').innerHTML='<h3 class="hcmph">'+(PRICE_API?'Cheapest fare for each school holiday':'Pick a school holiday')+'</h3>'+rows.map(x=>{
-  const on=st.hol===x.k&&st.d1===ymd(x.a),f=x.r?.f;
-  let body;
-  if(!PRICE_API)body='<span class="hs">Tap to compare prices for these dates</span>';
-  else if(!x.r)body='<span class="hs"><span class="spin"></span>Checking prices…</span>';
-  else if(!f)body='<span class="hs">No recent prices yet: tap to search</span>';
-  else body='<span class="hp">'+m(f.est)+' <small>per adult</small></span><span class="hs">≈ '+m(f.est*ppl)+' for '+ppl+' · '+esc(f.airline)+(f.stops===0?' · nonstop':'')+(st.mode==='cont'&&f.dest?' · to '+esc(nameFor(f.dest)):'')+'</span>';
-  return '<button type="button" class="hcard" data-h="'+x.k+'" aria-pressed="'+on+'">'+(f&&f.est===low&&priced.length>1?'<span class="hbest">Cheapest</span>':'')+'<span class="hn">'+HICO[x.k]+' '+x.n+'</span><span class="hd">'+nice(x.a)+' – '+nice(x.b)+'</span>'+body+'</button>'}).join('');
-};
-const routeKeyFor=(k,a,b)=>[k,st.oa,st.mode,st.dc,st.da,ymd(a),ymd(b),st.cur,st.wb].join('|');
-const loadHcmp=async()=>{
- renderHcmp();if(!PRICE_API)return;
- const key=[st.oa,st.mode,st.dc,st.da,st.cur,st.wb].join('|');if(key===hKey)return;hKey=key;
- await Promise.all(holidays().map(async([k,,[a,b]])=>{const rk=routeKeyFor(k,a,b);if(hCache.has(rk))return;
-  try{const r=await fetch(PRICE_API+'/prices?'+feedQuery(ymd(a),ymd(b)));const j=r.ok?await r.json():{};hCache.set(rk,{f:cheapestOf(j)})}catch(e){hCache.set(rk,{f:null})}
-  if(hKey===key)renderHcmp()}));
-};
-$('hcmp').onclick=e=>{const b=e.target.closest('.hcard');if(!b)return;const h=holidays().find(x=>x[0]===b.dataset.h);st.hol=h[0];st.d1=ymd(h[2][0]);st.d2=ymd(h[2][1]);st.trip='rt';render();fetchOffers()};
-
-// ---- Wizard
-let step=1;const NSTEP=5;
-const showStep=(n,focus)=>{step=Math.max(1,Math.min(NSTEP,n));
- for(const f of document.querySelectorAll('.step'))f.hidden=+f.dataset.s!==step;
- for(const b of $('prog').querySelectorAll('button')){const k=+b.dataset.go;b.setAttribute('aria-current',k===step?'step':'false');b.classList.toggle('done',k<step)}
- $('wBack').style.visibility=step===1?'hidden':'visible';
- $('wNext').textContent=step===NSTEP?'Show my flights ✈':'Next →';
- $('wStep').textContent='Step '+step+' of '+NSTEP;
- if(focus)document.querySelector('.step[data-s="'+step+'"] legend')?.focus();
-};
-for(const l of document.querySelectorAll('.step legend'))l.tabIndex=-1;
-$('prog').onclick=e=>{const b=e.target.closest('button[data-go]');if(b)showStep(+b.dataset.go,true)};
-$('wBack').onclick=()=>showStep(step-1,true);
-$('wNext').onclick=()=>{if(step<NSTEP)showStep(step+1,true);else showResults()};
-const showResults=()=>{render();fetchOffers(!!sampleFn&&!PRICE_API);$('results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
-$('prio').onclick=e=>{const b=e.target.closest('button[data-p]');if(!b)return;st.prio=b.dataset.p;save();syncPrio();if(offers)renderOffers();else renderFallback('')};
-const syncPrio=()=>{for(const b of $('prio').children)b.setAttribute('aria-checked',b.dataset.p===st.prio)};
-$('wb').onchange=e=>{st.wb=e.target.value;$('cB').value=st.wb;edited.add('cB');save();calc();if(offers)renderOffers()};
-
-// ---- Boarding-pass panel
-const longDate=s=>{const d=new Date(s+'T00:00');return[d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}),d.getFullYear()]};
-const renderPass=()=>{
- const cab={economy:'Economy',premiumeconomy:'Premium economy',business:'Business',first:'First'}[st.cab];
- $('rTrip').textContent=`${rt()?'Return':'One way'} · ${paxText()} · ${cab}`;
- const hn=holName();$('rHol').hidden=!hn;$('rHol').textContent=hn?hn+' holidays':'';
- const[a,ay]=longDate(st.d1);$('rD1').textContent=a;$('rD1y').textContent=ay;
- $('rNw').style.visibility=$('rRet').style.visibility=rt()?'visible':'hidden';
- if(rt()){const[b,by]=longDate(st.d2);$('rD2').textContent=b;$('rD2y').textContent=by;$('rNights').textContent=Math.max(0,Math.round((new Date(st.d2+'T00:00')-new Date(st.d1+'T00:00'))/864e5))}
- const t=new Date();t.setHours(0,0,0,0);const days=Math.round((new Date(st.d1+'T00:00')-t)/864e5);
- $('rWhen').textContent=days<=14?`Leaves in ${days} day${days===1?'':'s'}. Fares often rise close to departure, so book soon.`:days<=60?`Leaves in ${days} days: a good time to book.`:hn?`${days} days away. For school holidays, booking 2–4 months ahead usually gets the best fares.`:`${days} days away. Set a price alert and book when the fare dips.`;
-};
-
-// ---- Low-cost vs full-service calculator
-const RATE={USD:1,EUR:.92,GBP:.79,INR:85,AED:3.67,AUD:1.5,CAD:1.37,SGD:1.34,JPY:150,CNY:7.2,CHF:.88,ZAR:18,BRL:5.5,MXN:18,SAR:3.75,THB:35,MYR:4.5,NZD:1.65};
-const edited=new Set();
-const routeKm=()=>{const o=ALL.find(a=>a.c===st.oa);const sel=st.da&&ALL.find(a=>a.c===st.da);if(sel)return km(o,sel);const ds=dests().filter(a=>a.c!==o.c).map(a=>km(o,a)).sort((a,b)=>a-b);return ds[0]||0};
-const fillFees=()=>{const long=routeKm()>3500,r=RATE[st.cur]||1,round=v=>{const x=v*r;return x>=100?Math.round(x/10)*10:Math.round(x)};
- const def={fB:long?60:35,fS:long?30:12,fM:long?25:10};for(const k in def)if(!edited.has(k))$(k).value=round(def[k]);
- if(!edited.has('cM'))$('cM').checked=long;
- $('cL').placeholder='e.g. '+round(long?450:120)+' '+st.cur;$('cF').placeholder='e.g. '+round(long?600:180)+' '+st.cur;};
-const calc=()=>{
- const L=+$('cL').value,F=+$('cF').value,bags=+$('cB').value,people=nA()+nC(),fl=rt()?2:1;
- const fb=+$('fB').value||0,fs=+$('fS').value||0,fm=+$('fM').value||0,seat=$('cS').checked,meal=$('cM').checked;
- if(!(L>0&&F>0)){$('cOut').innerHTML='<p class="sub" style="margin:0">Enter both fares to compare. Use the Find fares results or the booking-site buttons above to get them.</p>';return}
- const xb=bags*fb*fl,xs=seat?fs*fl:0,xm=meal?fm*fl:0;
- const lt=(L+xb+xs+xm)*people,ft=(F+Math.max(0,bags-1)*fb*fl)*people,mx=Math.max(lt,ft),diff=Math.abs(lt-ft),m=v=>fmtMoney(v,st.cur);
- const verdict=diff/mx<.05?`About the same price: full-service gives you more for it.`:lt<ft?`Low-cost saves ${m(diff)} for your group.`:`Full-service is ${m(diff)} cheaper once extras are added.`;
- const bar=(n,v,c,note)=>`<div class="cbar"><div class="lbl"><span>${n}</span><b>${m(v)}</b></div><div class="trk"><i style="width:${(v/mx*100).toFixed(1)}%;background:${c}"></i></div><small>${note}</small></div>`;
- $('cOut').innerHTML=`<div class="verdict">${verdict}</div>`+bar('Low-cost total',lt,'var(--acc)',`Fare ${m(L)} + bags ${m(xb)} + seats ${m(xs)} + meals ${m(xm)}, per person × ${people}`)+bar('Full-service total',ft,'var(--sky)',`Fare ${m(F)}${bags>1?` + extra bag ${m((bags-1)*fb*fl)}`:''}, per person × ${people}. Usually includes 1 checked bag, seats and meals on long flights.`)+`<small style="color:var(--mut)">For ${paxText()}, ${rt()?'return':'one way'}, in ${st.cur}. Infants on a lap usually pay a small separate fee.</small>`;
-};
-for(const id of['cL','cF','cB','cS','cM','fB','fS','fM'])$(id).addEventListener('input',e=>{edited.add(id);calc()});
-$('cB').onchange=$('cS').onchange=$('cM').onchange=e=>{edited.add(e.target.id);calc()};
-const fillFromFares=()=>{if(!offers)return;const f=offers.filter(x=>x.price>0);const lo=f.filter(x=>x.lowCost===true).sort((a,b)=>a.price-b.price)[0],hi=f.filter(x=>x.lowCost===false).sort((a,b)=>a.price-b.price)[0];if(lo&&!edited.has('cL'))$('cL').value=Math.round(lo.price);if(hi&&!edited.has('cF'))$('cF').value=Math.round(hi.price);calc()};
-
-const render=()=>{
- sync();save();
- const o=ALL.find(a=>a.c===st.oa);
- const contMode=st.mode==='cont';
- const regionName=contMode?CONT[st.dc]:byIso[st.dc].name;
- let ds=dests().filter(a=>a.c!==o.c).map(a=>({...a,d:km(o,a)}));
- const sel=ds.find(a=>a.c===st.da);
- // route panel
- $('rFrom').textContent=o.c;$('rFromN').textContent=`${o.city}, ${byIso[o.iso].name}`;
- if(sel){$('rTo').textContent=sel.c;$('rToN').textContent=`${sel.city}, ${sel.country}`;$('sDist').textContent=fmtKm(sel.d);$('sTime').textContent=hrs(sel.d);$('sN').textContent='1'}
- else{
-  $('rTo').textContent=contMode?st.dc:st.dc==='GB'?'UK':st.dc;$('rToN').textContent=`Anywhere in ${regionName}`;
-  if(ds.length){const mn=Math.min(...ds.map(a=>a.d)),mx=Math.max(...ds.map(a=>a.d));$('sDist').textContent=Math.round(mn)===Math.round(mx)?fmtKm(mn):`${Math.round(mn/100)/10}–${Math.round(mx/100)/10}k km`;$('sTime').textContent=Math.round(mn)===Math.round(mx)?hrs(mn):`${hrs(mn)}+`}else{$('sDist').textContent='—';$('sTime').textContent='—'}
-  $('sN').textContent=ds.length;
- }
- renderPass();fillFees();calc();
- // best cards
- const oSlug=slug(o.city.replace(/ Gatwick$/,''))+'-'+slug(byIso[o.iso].name);
- const toSlug=sel?slug(sel.city.replace(/ Gatwick$/,''))+'-'+slug(sel.country):slug(regionName);
- const toLabel=sel?`${sel.city} (${sel.c})`:regionName;
- const cards=sel?[
-  ['top','Google Flights',`${o.c} → ${sel.c}, cheapest first, with date grid`,gq(o.c,sel.c)],
-  ['','Skyscanner',`${o.c} → ${sel.c}, compare airlines and agents`,sky(o.c,sel.c)],
-  ['','Kayak',`${o.c} → ${sel.c}, sorted by price`,kay(o.c,sel.c)],
-  ['','Kiwi.com',`${o.city} → ${sel.city}, incl. self-transfer combos`,kiwi(oSlug,toSlug)]
- ]:[
-  ['top','Kiwi.com',`Cheapest flights from ${o.city} to anywhere in ${regionName}`,kiwi(oSlug,toSlug)],
-  ['','Google Flights',`${o.c} to ${regionName}, shown on a price map`,gq(o.c,regionName)],
-  contMode?['','Skyscanner Everywhere',`All destinations from ${o.c}, cheapest first`,skyAny(o.c)]:['','Skyscanner',`${o.c} to all of ${regionName}`,sky(o.c,skyCode(st.dc))],
-  ['','Kayak',`Cheapest to ${ds[0]?ds[0].city:regionName} — the nearest airport`,ds[0]?kay(o.c,[...ds].sort((a,b)=>a.d-b.d)[0].c):'#']
- ];
- $('bestH').textContent=sel?`Compare ${o.city} to ${sel.city} on other sites`:`Compare ${o.city} to ${regionName} on other sites`;
- $('best').innerHTML=cards.map(([cl,t,s,u])=>`<a class="${cl}" href="${esc(u)}" target="_blank" rel="noopener"><h3>${t} ↗</h3><small>${esc(s)}</small></a>`).join('');
- // list
- const q=$('q').value.trim().toLowerCase();
- if(q)ds=ds.filter(a=>(a.city+' '+a.c+' '+a.country).toLowerCase().includes(q));
- if(sel&&!q)ds=[sel,...ds.filter(a=>a!==sel)];
- const srt={dist:(a,b)=>a.d-b.d,far:(a,b)=>b.d-a.d,az:(a,b)=>a.city.localeCompare(b.city)}[st.sort];
- if(!sel||q)ds.sort(srt);
- const mx=Math.max(1,...ds.map(a=>a.d));
- $('listSub').textContent=`${ds.length} airport${ds.length===1?'':'s'} in ${regionName} from ${o.city} (${o.c}). Each button opens a live price search for these dates.`;
- $('list').innerHTML=ds.length?ds.map(a=>`<div class="item"><div><h3>${esc(a.city)} <span style="color:var(--mut);font-weight:600">${a.c}</span></h3><div class="c">${esc(a.country)} · ${CONT[a.cont]}</div></div><div class="meta"><b>${hrs(a.d)}</b> nonstop est. · ${fmtKm(a.d)}<div class="bar"><i style="width:${(a.d/mx*100).toFixed(1)}%"></i></div></div><div class="links"><a href="${esc(gq(o.c,a.c))}" target="_blank" rel="noopener">Google Flights</a><a href="${esc(sky(o.c,a.c))}" target="_blank" rel="noopener">Skyscanner</a><a href="${esc(kay(o.c,a.c))}" target="_blank" rel="noopener">Kayak</a><button type="button" data-c="${a.c}">All sites</button></div></div>`).join(''):'<div class="empty">No airports match. Try another filter or destination.</div>';
- const all=dests().filter(a=>a.c!==o.c).map(a=>({...a,d:km(o,a)})).sort((a,b)=>a.d-b.d);
- renderSites(o,sel||all[0]);
- renderAir(o);
- renderLcc(o);
- resetOffers();loadHcmp();
- renderHol();syncPrio();$('wb').value=st.wb;if(!edited.has('cB')){$('cB').value=st.wb;calc()}
-};
-$('list').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;st.da=b.dataset.c;fillDA();render();$('compare').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
-
-$('oc').onchange=e=>{st.oc=e.target.value;st.cur=CURBY[st.oc]||st.cur;st.oa='';fillOA();fillDA();render()};
-$('oa').onchange=e=>{st.oa=e.target.value;fillDA();render()};
-$('dc').onchange=e=>{st.dc=e.target.value;st.da='';fillDA();render()};
-$('da').onchange=e=>{st.da=e.target.value;render()};
-$('mCountry').onclick=()=>{if(st.mode==='country')return;st.mode='country';st.dc=C.find(c=>c.cont===st.dc&&c.iso!==st.oc)?.iso||'GB';st.da='';fillDC();render()};
-$('mCont').onclick=()=>{if(st.mode==='cont')return;st.mode='cont';st.dc=byIso[st.dc]?.cont||'EU';st.da='';fillDC();render()};
-$('swap').onclick=()=>{
- const o=ALL.find(a=>a.c===st.oa);
- const target=st.da?ALL.find(a=>a.c===st.da):(st.mode==='country'?byIso[st.dc].ap[0]:null);
- if(!target){st.mode='country';st.dc=o.iso;st.da='';const first=C.find(c=>c.cont===byIso[o.iso].cont&&c.iso!==o.iso)||C[0];st.oc=first.iso;st.oa=first.ap[0].c}
- else{st.mode='country';st.dc=o.iso;st.da=o.c;st.oc=target.iso;st.oa=target.c}
- fillOA();fillDC();render();
-};
-for(const k of['trip','d1','d2','pax','ch','inf','cab','sort'])$(k).onchange=e=>{st[k]=e.target.value;if(k==='d1'&&st.d2<st.d1){const d=new Date(st.d1+'T00:00');d.setDate(d.getDate()+7);st.d2=ymd(d)}render()};
-$('q').oninput=render;
-$('f').onsubmit=e=>{e.preventDefault();showResults()};
-
-// ---- Affiliate tagging (settings in affiliates.js)
-const AFF=window.AFFILIATES||{};
-const affFor=h=>{for(const k in AFF)if(h===k||h.endsWith('.'+k))return AFF[k];return null};
-const affUrl=u=>{try{const x=new URL(u),a=affFor(x.hostname);if(!a)return null;if(typeof a.wrap==='string'&&a.wrap.includes('{url}'))return a.wrap.replace('{url}',encodeURIComponent(u));let ch=false;for(const[k,v]of Object.entries(a.params||{}))if(v){x.searchParams.set(k,v);ch=true}return ch?x.href:null}catch(e){return null}};
-const affOn=Object.values(AFF).some(a=>(typeof a.wrap==='string'&&a.wrap.includes('{url}'))||Object.values(a.params||{}).some(Boolean));
-const tagLinks=()=>{for(const a of document.querySelectorAll('a[target=_blank]:not([data-aff])')){a.dataset.aff='1';const n=affUrl(a.href);if(n){a.href=n;a.rel='sponsored noopener'}}};
-$('affNote').hidden=false;
-if(affOn){const tagObs=new MutationObserver(tagLinks);tagObs.observe(document.body,{childList:true,subtree:true})}
-
-fillOA();fillDC();render();showStep(1);
-if(affOn)tagLinks();
-
-// ---- Cookie consent + Travelpayouts Drive (public site only)
-const CK='ff-consent',DRIVE='https://emrldtp.com/NjE4Mjg4.js?t=618288';
-const onSite=/(^|\.)holidayflightfinder\.com$|\.github\.io$/.test(location.hostname);
-const getC=()=>{try{return localStorage.getItem(CK)}catch(e){return null}};
-const setC=v=>{try{localStorage.setItem(CK,v)}catch(e){}};
-let driveOn=false;
-const loadDrive=()=>{if(driveOn)return;driveOn=true;const sc=document.createElement('script');sc.async=true;sc.setAttribute('data-cmp-ab','2');sc.src=DRIVE;document.head.appendChild(sc)};
-if(onSite){
- $('ccOpen').hidden=false;
- const c=getC();if(c==='yes')loadDrive();else if(!c)$('cc').hidden=false;
- $('ccYes').onclick=()=>{setC('yes');$('cc').hidden=true;loadDrive()};
- $('ccNo').onclick=()=>{const was=driveOn;setC('no');$('cc').hidden=true;if(was)location.reload()};
- $('ccOpen').onclick=()=>{$('cc').hidden=false;$('ccYes').focus()};
-}
-}
-</script>
+<dialog id="refreshDlg" class="dlg">
+ <form method="dialog">
+  <h3 id="rfH">Price check</h3>
+  <p id="rfP"></p>
+  <div class="dlg-btns"><button value="cancel" class="btn swap">Go back</button><button value="ok" class="btn go" id="rfOk">Continue</button></div>
+ </form>
+</dialog>
+<script src="js/app.js"></script>
 </body>
 </html>
