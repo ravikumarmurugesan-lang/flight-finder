@@ -24,7 +24,7 @@ Prices are never invented. Each one carries its state:
 - **Complete comparable total**: only for providers that price your whole party with bags and seats. `comparable total = party fare + requested extras not included + known mandatory fees`; an offer with unpriced extras is marked incomplete and never gets the “lowest” badge.
 - **Demo**: open `index.html?demo=1` locally to see the seller-comparison table, refresh-before-booking and badges with fictional data.
 
-When the page runs inside Claude, a “Find fares with Claude” button can search the web; results are per adult, indicative and linked to their sources.
+As soon as a destination is chosen, its prices start loading with no button to press. With the price helper they come from Aviasales in about a second. Inside Claude, three web searches run in parallel (comparison sites, travel agencies, airlines' own sites), and each one's prices appear as it finishes, usually within 30–60 seconds. The results table shows the cheapest price from each source, cheapest first, with a “Go to site” button: known sites open with your trip filled in, and others open the page where the price was found. Results are cached for 30 minutes, so returning to a destination is instant. All of these are one-adult, indicative prices.
 
 ## Turning on the price helper
 

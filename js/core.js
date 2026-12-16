@@ -329,6 +329,44 @@ function safeUrl(u, extraHosts) {
 // Any https URL (for sources a researcher cited); still no javascript:/data: etc.
 function httpsUrl(u) { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch (e) { return null; } }
 
+// Map a price source (site name and/or page URL) to a "go to that site" link with the trip filled in.
+// Known sites get our deep link; anything else gets the https page where the price was found.
+const SOURCE_KEYS = [
+  ['google', 'google', null, 'Google Flights'], ['skyscanner', 'skyscanner', null, 'Skyscanner'],
+  ['momondo', 'kayak', 'momondo.com', 'Momondo'], ['cheapflights', 'kayak', 'cheapflights.com', 'Cheapflights'], ['kayak', 'kayak', 'kayak.com', 'Kayak'],
+  ['kiwi', 'kiwi', null, 'Kiwi.com'], ['ebookers', 'expedia', 'ebookers.com', 'ebookers'], ['orbitz', 'expedia', 'orbitz.com', 'Orbitz'], ['expedia', 'expedia', 'expedia.com', 'Expedia'],
+  ['trip.com', 'trip', null, 'Trip.com'], ['booking.com', 'booking', null, 'Booking.com'], ['aviasales', 'aviasales', null, 'Aviasales'], ['wego', 'wego', null, 'Wego']
+];
+function siteLink(name, url, route, trip) {
+  let host = '';
+  try { host = new URL(url).hostname.toLowerCase(); } catch (e) {}
+  const nm = String(name || '').toLowerCase();
+  for (const hay of [host, nm]) {
+    if (!hay) continue;
+    for (const [k, b, h, label] of SOURCE_KEYS) if (hay.includes(k)) {
+      const l = LINKS[b](route, trip, h);
+      return { label, url: l.url, filled: true, reenter: l.reenter };
+    }
+  }
+  const u = httpsUrl(url);
+  return u ? { label: String(name || host), url: u, filled: false, reenter: [] } : null;
+}
+// Cheapest offer per source (or per airline when every offer comes from one source), cheapest first.
+function bySource(offers) {
+  const chans = new Set(offers.map(o => (o.channel || '').toLowerCase()));
+  const keyOf = chans.size > 1 ? o => (o.channel || '').toLowerCase() : o => (o.channel || '') + '|' + (o.airline || '').toLowerCase();
+  const best = new Map();
+  for (const o of offers) {
+    if (o.fare == null || o.fare.minor == null) continue;
+    const k = keyOf(o), cur = best.get(k);
+    if (!cur || o.fare.minor < cur.fare.minor) best.set(k, o);
+  }
+  return [...best.values()].sort((a, b) => a.fare.minor - b.fare.minor);
+}
+
+// Unknown stays unknown: null/''/undefined never become 0 ("nonstop").
+const numOrNull = v => v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null : +v;
+
 // ---------- Fare feed normalisation ----------
 // Feed rows are cached fares found by other travellers: one adult, indicative. Never a party quote.
 function normalizeFeedOffer(f, cur) {
@@ -338,7 +376,7 @@ function normalizeFeedOffer(f, cur) {
     lowCost: f.lowCost === true ? true : f.lowCost === false ? false : null,
     fare: { minor, basis: 'adult' },
     bags: { included: null, minor: null }, seats: { included: null, minor: null },
-    stops: Number.isFinite(+f.stops) ? +f.stops : null, durMin: +f.durMin || null,
+    stops: numOrNull(f.stops), durMin: +f.durMin || null,
     dep: String(f.dep || ''), ret: String(f.ret || ''), dest: String(f.dest || ''), destAirport: String(f.destAirport || f.dest || ''),
     originAirport: String(f.originAirport || ''), link: safeUrl(f.link), itinerary: null, fareBundle: null,
     foundAt: f.foundAt || null
@@ -351,7 +389,7 @@ const core = {
   comparable, rankOffers, itinKey, groupOffers,
   km, estMinutes, fmtDur, nearbyAirports, originCodes,
   budgetCheck, expMatch, scoreCandidates, pickShortlist,
-  LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer
+  LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull
 };
 if (typeof module === 'object' && module.exports) module.exports = core; else root.FFCORE = core;
 })(typeof window !== 'undefined' ? window : globalThis);

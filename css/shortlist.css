@@ -76,3 +76,5 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
 .fmsg{margin:0 0 10px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .opts button{padding-inline-start:62px}
+.ftab.src td small{display:block;color:var(--mut);font-size:13px;font-weight:400;font-family:Barlow,sans-serif}.ftab.src td .btn{white-space:nowrap}
+@media(max-width:600px){.ftab.src thead{display:none}.ftab.src tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px;border-bottom:1px solid var(--line)}.ftab.src td{border:0;padding:0;font-size:14px}.ftab.src td.p{text-align:end;font-size:22px}.ftab.src td:last-child{grid-column:1/-1;margin-top:6px}.ftab.src td:last-child .btn{width:100%}.ftab.src tr.cheap{background:var(--t-teal)}}

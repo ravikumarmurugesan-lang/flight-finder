@@ -134,3 +134,28 @@ test('shortlist picks stay within the chosen trip type when possible', () => {
   const pick = core.pickShortlist(sc, { exp: ['beach'] });
   assert.deepEqual(pick.map(p => p.c.a.c), ['NCE']);
 });
+
+test('source links: known sites get a filled-in search for the same route; others keep the source page', () => {
+  const r = route('FRA', 'LCA'), t = trip(party(2, [{ age: 9 }]));
+  const k = core.siteLink('KAYAK', 'https://www.kayak.de/flight-routes/Frankfurt-FRA/Larnaca-LCA', r, t);
+  assert.equal(k.label, 'Kayak'); assert.ok(k.filled); assert.match(k.url, /kayak\.com\/flights\/FRA-LCA\/2026-12-23/);
+  const mo = core.siteLink('Momondo', 'https://www.momondo.de/x', r, t);
+  assert.match(mo.url, /momondo\.com\/flights\/FRA-LCA/);
+  const air = core.siteLink('Condor', 'https://www.condor.com/de/flug/larnaca', r, t);
+  assert.equal(air.filled, false); assert.equal(air.url, 'https://www.condor.com/de/flug/larnaca');
+  assert.equal(core.siteLink('X', 'javascript:alert(1)', r, t), null);
+});
+
+test('bySource keeps the cheapest offer from each source, cheapest first', () => {
+  const o = (channel, airline, minor) => ({ channel, airline, fare: { minor, basis: 'adult' } });
+  const rows = core.bySource([o('Kayak', 'A', 20000), o('Kayak', 'B', 18000), o('Skyscanner', 'A', 19000), o('Condor', 'Condor', 25000)]);
+  assert.deepEqual(rows.map(r => [r.channel, r.fare.minor]), [['Kayak', 18000], ['Skyscanner', 19000], ['Condor', 25000]]);
+  const one = core.bySource([o('Aviasales', 'A', 2), o('Aviasales', 'B', 1), o('Aviasales', 'A', 3)]);
+  assert.deepEqual(one.map(r => r.airline), ['B', 'A']);
+});
+
+test('unknown stops never display as nonstop', () => {
+  assert.equal(core.numOrNull(null), null); assert.equal(core.numOrNull(''), null); assert.equal(core.numOrNull(undefined), null);
+  assert.equal(core.numOrNull(0), 0); assert.equal(core.numOrNull('1'), 1);
+  assert.equal(core.normalizeFeedOffer({ price: 100, stops: null }, 'EUR').stops, null);
+});
