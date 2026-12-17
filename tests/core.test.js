@@ -287,3 +287,13 @@ test('lccFares matches feed airline names to the directory and keeps the cheapes
   const r = core.lccFares([off('easyJet', 9000), off('easyJet', 7000), off('Wizz Air UK', 5000), off('Ryanair', 4000, 'web'), off('Jet2.com', 3000)], [{ a: ez }, { a: wz }, { a: fr }]);
   assert.deepStrictEqual(r.map(x => [x.a.n, x.o.fare.minor]), [['Wizz Air', 5000], ['easyJet', 7000]]);
 });
+
+test('fareAge says when a fare was last seen and flags old ones', () => {
+  const K = require('../js/core.js');
+  assert.deepEqual(K.fareAge('2026-12-17', '2026-12-17'), { days: 0, date: '2026-12-17', text: 'seen today', stale: false });
+  assert.equal(K.fareAge('2026-12-16', '2026-12-17').text, 'seen yesterday');
+  const old = K.fareAge('2026-12-10', '2026-12-17');
+  assert.equal(old.days, 7); assert.equal(old.stale, true);
+  assert.equal(K.fareAge('', '2026-12-17'), null);
+  assert.equal(K.fareAge('2026-12-20', '2026-12-17').days, 0);
+});

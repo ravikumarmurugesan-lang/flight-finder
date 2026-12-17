@@ -18,6 +18,9 @@ const scrollTo = el => {
 const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const addDays = n => { const d = today(); d.setDate(d.getDate() + n); return K.ymd(d); };
 const cityOf = c => CITY[c] || c;
+const todayYmd = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+// "seen today" / "seen 5 days ago · may have changed": when a real search last saw the fare.
+const ageTag = f => { const g = K.fareAge(f, todayYmd()); return g ? `<span class="age${g.stale ? ' old' : ''}" title="Last seen by a real search on ${g.date}">${g.text}${g.stale ? ' · may have changed' : ''}</span>` : ''; };
 const timeStr = iso => { try { return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 const fmtD = s => K.DAY.test(s || '') ? new Date(s + 'T00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : (s || '');
 const monthName = s => K.DAY.test(s || '') ? new Date(s + 'T00:00').toLocaleDateString(undefined, { month: 'long' }) : '';
@@ -119,13 +122,13 @@ const priceFor = a => {
   const hit = typeof cachedFor === 'function' ? cachedFor(a.c) : null;
   if (hit && (disc.state !== 'ok' || !disc.cheapest.some(x => x.destAirport === a.c))) {
     const b = K.bySource(hit.offers)[0];
-    if (b) return { perAdultMinor: b.fare.minor, stops: b.stops, durMin: b.durMin, airline: b.airline, link: null, src: b.channel, srcUrl: b.link };
+    if (b) return { perAdultMinor: b.fare.minor, stops: b.stops, durMin: b.durMin, airline: b.airline, link: null, foundAt: b.foundAt || '', src: b.channel, srcUrl: b.link };
   }
   if (disc.state !== 'ok') return null;
   const r = disc.cheapest.find(x => x.destAirport === a.c) || disc.cheapest.find(x => !x.destAirport && x.dest === cityOf(a.c));
   if (!r) return null;
   const minor = K.toMinor(r.price, st.cur);
-  return minor ? { perAdultMinor: minor, stops: K.numOrNull(r.stops), durMin: +r.durMin || null, airline: r.airlineName || r.airline || '', link: K.safeUrl(r.link), dep: r.dep, ret: r.ret, src: r.sourceName || '', srcUrl: K.httpsUrl(r.sourceUrl || '') } : null;
+  return minor ? { perAdultMinor: minor, stops: K.numOrNull(r.stops), durMin: +r.durMin || null, airline: r.airlineName || r.airline || '', link: K.safeUrl(r.link), dep: r.dep, ret: r.ret, foundAt: r.foundAt || '', src: r.sourceName || '', srcUrl: K.httpsUrl(r.sourceUrl || '') } : null;
 };
 
 // Claude web search (only when this page runs inside Claude and the visitor asks)
@@ -306,7 +309,7 @@ const weatherUrl = a => 'https://www.google.com/search?q=' + encodeURIComponent(
 function priceBlock(c, big) {
   if (c.price) {
     const rough = roughFamily(c), b = budgetOf(c), src = provider() === 'web' ? (c.price.src ? 'found on ' + c.price.src : 'found on the web') : provider() === 'demo' ? 'demo data' : 'recent Aviasales search';
-    return `<div class="pb${big ? ' big' : ''}"><span class="qs ind">Indicative</span><b>${m(c.price.perAdultMinor)}</b><small>per adult · ${esc(src)}${disc.checkedAt ? ' · checked ' + timeStr(disc.checkedAt) : ''}${disc.approx ? ' · nearby dates' : ''}</small>
+    return `<div class="pb${big ? ' big' : ''}"><span class="qs ind">Indicative</span><b>${m(c.price.perAdultMinor)}</b><small>per adult · ${esc(src)}${c.price.foundAt ? ' · ' + ageTag(c.price.foundAt) : disc.checkedAt ? ' · checked ' + timeStr(disc.checkedAt) : ''}${disc.approx ? ' · nearby dates' : ''}</small>
       <small class="rough">Rough guide for ${K.seatsOf(party)} seat${K.seatsOf(party) > 1 ? 's' : ''}: ≈ ${m(rough)}. Not a quote: children's fares, bags and seats differ.</small>
       ${b.state !== 'none' ? `<small class="bud b-${b.state}">${esc(b.text)}</small>` : ''}</div>`;
   }
@@ -545,10 +548,38 @@ Reply with ONLY JSON: {"fares":[{"sourceName":"site or airline","sourceUrl":"htt
   })).filter(f => f.fare.minor);
 }
 const extrasCell = (x, req) => !req ? '<small>Not requested</small>' : x.included === true ? 'Included' : x.minor != null ? m(x.minor) : '<small>Unknown</small>';
+// ---------------- Live weather forecast (MET Norway, via the price helper; cached about an hour) ----------------
+const wxCache = {};
+async function loadWx(code) {
+  if (!PRICE_API || FX || wxCache[code]) return;
+  wxCache[code] = { state: 'loading' };
+  try {
+    const r = await fetch(PRICE_API + '/weather?code=' + encodeURIComponent(code));
+    if (!r.ok) throw new Error(r.status);
+    wxCache[code] = { state: 'ok', ...(await r.json()) };
+  } catch (e) { wxCache[code] = { state: 'error' }; }
+  if (offDest === code) renderWx(byCode[code]);
+  if (planDest === code && !$('planS').hidden) renderPlan();
+}
+const wxFor = (code, date) => { const w = wxCache[code]; return w && w.state === 'ok' ? (w.days || []).find(d => d.date === date) || null : null; };
+function renderWx(a) {
+  const el = $('wxNow'); if (!el) return;
+  const w = wxCache[a.c];
+  if (!w) { loadWx(a.c); el.innerHTML = ''; return; }
+  if (w.state !== 'ok' || !w.days || !w.days.length) { el.innerHTML = ''; return; }
+  const n = w.now || {}, inTrip = d => d >= st.d1 && d <= (rt() ? st.d2 : st.d1);
+  const tripDays = w.days.filter(d => inTrip(d.date));
+  const days = (tripDays.length ? tripDays : w.days).slice(0, 7);
+  el.innerHTML = `<div class="wxhead"><b>${esc(a.city)} now</b> <span class="wxn">${esc(n.icon || '')} ${n.tempC != null ? Math.round(n.tempC) + '°C' : ''}</span> <span>${esc(n.text || '')}</span>
+    <small>${tripDays.length ? 'Forecast for your trip' : 'Next days'} · updated ${esc(timeStr(w.updatedAt || w.checkedAt))}</small></div>
+    <ol class="wxdays">${days.map(d => `<li class="${inTrip(d.date) ? 'in' : ''}"><small>${esc(fmtD(d.date))}</small><span aria-hidden="true">${esc(d.icon || '')}</span><b>${d.highC}°</b><small>${d.lowC}° · ${esc(d.text || '')}${d.rainMm >= 1 ? ' · ' + d.rainMm + ' mm' : ''}</small></li>`).join('')}</ol>
+    <p class="hint">${tripDays.length ? '' : 'Your trip is beyond the forecast range, so plan on the typical weather for the month. '}Live forecast: <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0).</p>`;
+}
+
 function renderOffers() {
   if (!offDest) return;
   const a = byCode[offDest], r = routeTo(a), t = tripObj(), p = offerProvider();
-  renderLcc(a, r, t); renderAround($('around'), a);
+  renderLcc(a, r, t); renderAround($('around'), a); renderWx(a);
   $('offH').textContent = `Flight offers: ${origin().city} → ${a.city}`;
   $('offPlan').dataset.plan = a.c; $('offPlan').textContent = `Plan the days in ${a.city}`;
   renderEntry(a);
@@ -583,12 +614,12 @@ function renderOffers() {
         const go = p === 'feed' ? (exact && o.link ? { label: 'Aviasales', url: o.link, filled: true, reenter: [] } : { label: 'Aviasales', text: 'Search your dates on Aviasales', url: yourSearch, filled: true, reenter: [] }) : K.siteLink(o.channel, o.link, r, t);
         const dates = o.pricedFor || (o.dep ? fmtD(o.dep) + (o.ret ? ' – ' + fmtD(o.ret) : '') : '') || 'Not stated';
         return `<tr class="${o.fare.minor === low ? 'cheap' : ''}"><td><b>${esc(p === 'feed' ? o.airline || 'Airline not stated' : o.channel)}</b>${o.fare.minor === low ? '<span class="tag h">Cheapest found</span>' : ''}${p === 'feed' ? '<small>via Aviasales</small>' : o.airline ? `<small>${esc(o.airline)}</small>` : ''}</td>
-          <td class="p">${m(o.fare.minor)}<small>per adult · ≈ ${m(o.fare.minor * ppl)} for ${ppl} seat${ppl > 1 ? 's' : ''} (rough)</small></td>
+          <td class="p">${m(o.fare.minor)}<small>per adult · ≈ ${m(o.fare.minor * ppl)} for ${ppl} seat${ppl > 1 ? 's' : ''} (rough)</small>${o.foundAt ? `<small>${ageTag(o.foundAt)}</small>` : ''}</td>
           <td>${o.stops === 0 ? 'Nonstop' : o.stops != null ? o.stops + ' stop' + (o.stops > 1 ? 's' : '') : '<small>Stops not stated</small>'}${o.durMin ? `<small>${K.fmtDur(o.durMin)}</small>` : ''}</td>
           <td>${exact ? `<b class="okd">✓ ${esc(dates)}</b><small>your dates</small>` : `${esc(dates)}${fit.text ? `<small class="shift">${esc(fit.text)}</small>` : '<small>check your dates on the site</small>'}`}</td>
           <td>${go ? `<a class="btn ${o.fare.minor === low ? 'go' : 'swap'}" href="${esc(go.url)}" target="_blank" rel="noopener">${esc(go.text || 'Go to ' + go.label)} ↗</a><small>${go.filled ? (go.reenter.length ? 'Trip filled in; re-enter ' + esc(go.reenter.join(', ')) : 'Opens with your trip filled in') : 'Opens the page where this price was found'}</small>${p === 'feed' && !exact && o.link ? `<small><a href="${esc(o.link)}" target="_blank" rel="noopener">See this ${esc(dates)} fare ↗</a></small>` : ''}` : ''}</td></tr>`;
       }).join('')}</tbody></table></div>
-      <p class="hint"><span class="qs ind">Indicative</span> Prices for one adult ${p === 'web' ? 'that Claude found on each site just now' : 'that Aviasales users found recently'}${offState.checkedAt ? ', checked ' + timeStr(offState.checkedAt) : ''}. The rough total multiplies by seats and isn't a quote: children's fares, bags and seats differ. Confirm the final price on the site before you book.</p>`;
+      <p class="hint"><span class="qs ind">Indicative</span> Prices for one adult ${p === 'web' ? 'that Claude found on each site just now' : 'that Aviasales users found recently (each shows when it was last seen; airline prices change daily)'}${offState.checkedAt ? ', checked ' + timeStr(offState.checkedAt) : ''}. The rough total multiplies by seats and isn't a quote: children's fares, bags and seats differ. Confirm the final price on the site before you book.</p>`;
     }
     for (const g of groups) {
       if (indicative) break;
@@ -732,6 +763,7 @@ function planData() {
 }
 function renderPlan() {
   const d = planData(); if (!d) { $('planS').hidden = true; return; }
+  if (!wxCache[d.a.c]) loadWx(d.a.c);
   const { a, r, g } = d, nights = rt() ? K.nightsBetween(st.d1, st.d2) : 0;
   $('planH').textContent = planLen !== 'trip' ? `${planLen}-day plan for ${a.city}` : `${rt() ? nights + '-night' : 'First days'} plan for ${a.city}`;
   $('planLen').value = planLen;
@@ -739,7 +771,7 @@ function renderPlan() {
   $('planSrc').innerHTML = !g ? '' : g.state === 'loading' ? '<span class="spin"></span>Adding places from Google Maps…' : g.state === 'ok' ? (usedG ? 'Includes places from <b>Google Maps</b>' : '') : '';
   $('planSub').textContent = `${K.partyText(party)} · ${fmtD(st.d1)}${rt() ? ' – ' + fmtD(st.d2) : ''}${climText(a) ? ' · ' + climText(a) : ''}.`;
   $('planNotes').innerHTML = r.notes.map(n => `<li>${esc(n)}</li>`).join('');
-  $('plan').innerHTML = r.days.map(day => `<li class="pday"><h3><span class="dn">Day ${day.n}</span> ${esc(fmtD(day.date))}</h3><ul>${day.items.map(it => `<li class="pit ${it.kind || 'act'}"><span class="when">${esc(it.when)}</span><span class="what">${esc(it.name)}${it.note ? ` <small>${esc(it.note)}</small>` : ''}</span>${it.q ? `<a class="map" href="${esc(it.url || mapUrl(it.q, a))}" target="_blank" rel="noopener" aria-label="${esc(it.name)} on Google Maps">Map ↗</a>` : ''}</li>`).join('')}</ul></li>`).join('');
+  $('plan').innerHTML = r.days.map(day => `<li class="pday"><h3><span class="dn">Day ${day.n}</span> ${esc(fmtD(day.date))}${(f => f ? ` <span class="wxday" title="Forecast, MET Norway">${esc(f.icon || '')} ${f.highC}°/${f.lowC}° ${esc(f.text || '')}</span>` : '')(wxFor(a.c, day.date))}</h3><ul>${day.items.map(it => `<li class="pit ${it.kind || 'act'}"><span class="when">${esc(it.when)}</span><span class="what">${esc(it.name)}${it.note ? ` <small>${esc(it.note)}</small>` : ''}</span>${it.q ? `<a class="map" href="${esc(it.url || mapUrl(it.q, a))}" target="_blank" rel="noopener" aria-label="${esc(it.name)} on Google Maps">Map ↗</a>` : ''}</li>`).join('')}</ul></li>`).join('');
 }
 const planText = () => { const d = planData(); if (!d) return ''; return [$('planH').textContent, $('planSub').textContent, '', ...d.r.days.flatMap(day => [`Day ${day.n} (${fmtD(day.date)})`, ...day.items.map(i => `  ${i.when}: ${i.name}${i.note ? ' (' + i.note + ')' : ''}`)]), '', ...d.r.notes, 'Made with holidayflightfinder.com: check opening times before you go.'].join('\n'); };
 $('planLen').onchange = e => { planLen = e.target.value; renderPlan(); };

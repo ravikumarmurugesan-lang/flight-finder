@@ -15,6 +15,7 @@
 import { places } from './places.js';
 import { trending } from './trending.js';
 import { mcp, MCP_CORS } from './mcp.js';
+import { forecastFor } from './weather.js';
 
 const API = 'https://api.travelpayouts.com/aviasales/v3/prices_for_dates';
 const AIRLINES = 'https://api.travelpayouts.com/data/en/airlines.json';
@@ -32,10 +33,10 @@ export default {
     const cors = { 'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0], 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Vary': 'Origin' };
     if (url.pathname === '/mcp') {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: MCP_CORS });
-      return mcp(req, env, ctx, { fares: (kind, q) => cachedFares(kind, q, env, ctx, url.origin) });
+      return mcp(req, env, ctx, { fares: (kind, q) => cachedFares(kind, q, env, ctx, url.origin), forecast: code => forecastFor(code, ctx) });
     }
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (req.method !== 'GET' || !['/prices', '/discover', '/places', '/where', '/trending'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
+    if (req.method !== 'GET' || !['/prices', '/discover', '/places', '/where', '/trending', '/weather'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
     if (url.pathname === '/where') {
       if (!allowed.includes(origin)) return json({ error: 'forbidden' }, 403, cors);
       return json(whereFrom(req.cf), 200, { ...cors, 'Cache-Control': 'private, no-store' });
@@ -46,6 +47,11 @@ export default {
       if (limited(req.headers.get('CF-Connecting-IP') || '')) return json({ error: 'rate_limited' }, 429, cors);
       const r = await places(env, url.searchParams);
       return json(r.body, r.status, { ...cors, 'Cache-Control': 'private, max-age=3600' });
+    }
+    if (url.pathname === '/weather') {
+      if (!allowed.includes(origin)) return json({ error: 'forbidden' }, 403, cors);
+      const r = await forecastFor(url.searchParams.get('code'), ctx);
+      return json(r.body, r.status, { ...cors, 'Cache-Control': r.status === 200 ? 'public, max-age=1800' : 'no-store' });
     }
     if (!env.TP_TOKEN) return json({ error: 'not_configured' }, 503, cors);
 
@@ -65,7 +71,7 @@ export default {
 
     try {
       const body = await cachedFares(url.pathname.slice(1), q, env, ctx, url.origin);
-      return json(body, 200, { ...cors, 'Cache-Control': 'public, max-age=1800' });
+      return json(body, 200, { ...cors, 'Cache-Control': 'public, max-age=600' });
     } catch (e) {
       // A provider failure is not "no flights": tell the page so it can show fallback searches.
       return json({ error: 'provider_unavailable', detail: e instanceof ProviderError ? e.message : 'error' }, 502, cors);
@@ -81,12 +87,12 @@ export async function cachedFares(kind, q, env, ctx, base) {
   if (!env.TP_TOKEN) throw new ProviderError('not_configured', 503);
   const body = kind === 'prices' ? await prices(env, { dests: [], dest: '', d2: '', ...q }) : await discover(env, { dests: [], dest: '', d2: '', ...q });
   const out = { ...body, basis: BASIS, currency: q.cur, checkedAt: new Date().toISOString(), source: 'Travelpayouts Data API (Aviasales)' };
-  if (cache) { const put = cache.put(key, new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1800' } })); if (ctx && ctx.waitUntil) ctx.waitUntil(put); }
+  if (cache) { const put = cache.put(key, new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600' } })); if (ctx && ctx.waitUntil) ctx.waitUntil(put); }
   return out;
 }
 
 // Bump when the response format changes, so cached answers in the old format are not served.
-const CACHE_VER = 'v3';
+const CACHE_VER = 'v4';
 
 // A simple per-visitor limit for the paid places endpoint (per Worker instance; best effort).
 const hits = new Map();
@@ -212,8 +218,17 @@ export function toOffer(r, names, env) {
     dep: String(r.departure_at || '').slice(0, 10), ret: String(r.return_at || '').slice(0, 10),
     dest: r.destination, destAirport: r.destination_airport || r.destination, originAirport: r.origin_airport || r.origin,
     flightNumber: r.flight_number ? String(r.airline || '') + r.flight_number : '',
+    foundAt: foundAt(r.link),
     link,
   };
+}
+
+// The day an Aviasales user's search last saw this fare: the cached feed carries it only inside the link.
+export function foundAt(link) {
+  const m = /[?&]search_date=(\d{2})(\d{2})(\d{4})/.exec(typeof link === 'string' ? link : '');
+  if (!m) return '';
+  const d = m[3] + '-' + m[2] + '-' + m[1];
+  return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d) ? d : '';
 }
 
 async function search(env, { from, dest, d1, d2, cur, sorting, wide }) {
@@ -224,7 +239,7 @@ async function search(env, { from, dest, d1, d2, cur, sorting, wide }) {
   if (d2) q.set('return_at', d2);
   let r;
   try {
-    r = await fetch(API + '?' + q, { headers: { 'X-Access-Token': env.TP_TOKEN }, signal: AbortSignal.timeout(TIMEOUT_MS), cf: { cacheTtl: 900 } });
+    r = await fetch(API + '?' + q, { headers: { 'X-Access-Token': env.TP_TOKEN }, signal: AbortSignal.timeout(TIMEOUT_MS), cf: { cacheTtl: 300 } });
   } catch (e) { throw new ProviderError(e && e.name === 'TimeoutError' ? 'timeout' : 'network'); }
   if (r.status === 429) throw new ProviderError('rate_limited', 429);
   if (!r.ok) throw new ProviderError('http_' + r.status, r.status);

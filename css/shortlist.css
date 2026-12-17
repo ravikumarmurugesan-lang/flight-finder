@@ -328,3 +328,19 @@ body.needfrom .needbox{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:cen
 .needbox p{margin:0;font-weight:600;flex:1 1 280px}
 body.needfrom #dstate,body.needfrom #short,body.needfrom #trendS,body.needfrom #destS,body.needfrom #warmS,body.needfrom .curpick{display:none!important}
 .needmsg{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--t-sun);font-weight:600;color:light-dark(#6b4100,#ffe2a8)}
+
+/* Fare age and live weather */
+.age{white-space:nowrap}
+.age.old{color:light-dark(#8a4b00,#ffcf8a);font-weight:600}
+.wxnow:empty{display:none}
+.wxnow{margin:4px 0 14px;padding:12px 14px;border-radius:14px;background:light-dark(#eef7fb,#13303d);border:1px solid light-dark(#cfe6f0,#24495a)}
+.wxhead{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.wxhead small{opacity:.75;margin-left:auto}
+.wxn{font-size:20px;font-weight:700}
+.wxdays{list-style:none;margin:10px 0 6px;padding:0;display:flex;gap:8px;overflow-x:auto}
+.wxdays li{flex:0 0 auto;min-width:86px;padding:8px;border-radius:10px;background:light-dark(#fff,#0f2530);display:flex;flex-direction:column;gap:2px;text-align:center}
+.wxdays li.in{outline:2px solid light-dark(#1b7fa3,#6cc6e6)}
+.wxdays li small{font-size:12px;opacity:.85}
+.wxdays li b{font-size:18px}
+.wxnow .hint{margin:4px 0 0;font-size:12px}
+.wxday{font-size:13px;font-weight:500;opacity:.85;margin-left:8px;white-space:nowrap}

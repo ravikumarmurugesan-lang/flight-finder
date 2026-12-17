@@ -1,0 +1,35 @@
+# Weekly refresh of the visa rules (visa/*.json) from the Passport Index dataset (MIT licence).
+# Commits only when the rules themselves changed; the "as of" date moves only then.
+name: Refresh visa data
+on:
+  schedule:
+    - cron: '17 4 * * 1'   # Mondays 04:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the dataset
+        run: curl -fsSL --retry 3 -o "$RUNNER_TEMP/tidy.csv" https://raw.githubusercontent.com/imorte/passport-index-data/main/passport-index-tidy-iso2.csv
+      - name: Rebuild with the current date stamp to see if anything changed
+        id: diff
+        run: |
+          OLD=$(node -e "console.log(require('./visa/index.json').asOf)")
+          node tools/build-visa.mjs "$RUNNER_TEMP/tidy.csv" "$OLD"
+          if git diff --quiet -- visa; then echo "changed=no" >> "$GITHUB_OUTPUT"; else echo "changed=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Stamp today's date, test and commit
+        if: steps.diff.outputs.changed == 'yes'
+        run: |
+          node tools/build-visa.mjs "$RUNNER_TEMP/tidy.csv" "$(date -u +%F)"
+          node --test tests/*.test.*
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add visa
+          git commit -m "Refresh visa rules from Passport Index data"
+          git push

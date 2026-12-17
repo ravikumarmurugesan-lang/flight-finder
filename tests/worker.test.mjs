@@ -162,3 +162,22 @@ test('connector: unknown places and bad dates are explained, not crashes', async
   const c = await (await rpc('tools/call', { name: 'nope', arguments: {} })).json();
   assert.equal(c.error.code, -32602);
 });
+
+import { foundAt } from '../price-helper/src/index.js';
+import { summarise, describe } from '../price-helper/src/weather.js';
+test('foundAt reads the search date from an Aviasales link', () => {
+  assert.equal(foundAt('/search/LGW1512LIS1?t=x&search_date=15122026&expected_price=69'), '2026-12-15');
+  assert.equal(foundAt('/search/x'), '');
+  assert.equal(foundAt('/s?search_date=99992026'), '');
+});
+test('weather summary groups MET Norway series into days', () => {
+  const ts = [];
+  for (let h = 0; h < 48; h += 1) ts.push({ time: new Date(Date.UTC(2026, 11, 17, h)).toISOString().replace('.000', ''), data: { instant: { details: { air_temperature: 10 + (h % 24) / 2, wind_speed: 3 } }, next_1_hours: { summary: { symbol_code: h % 24 === 12 ? 'rainshowers_day' : 'fair_day' }, details: { precipitation_amount: h % 24 === 12 ? 2 : 0 } } } });
+  const s = summarise({ properties: { meta: { updated_at: '2026-12-17T00:00:00Z' }, timeseries: ts } }, 0);
+  assert.equal(s.days.length, 2);
+  assert.equal(s.days[0].date, '2026-12-17');
+  assert.equal(s.days[0].highC, 22); assert.equal(s.days[0].lowC, 10);
+  assert.equal(s.days[0].rainMm, 2); assert.equal(s.days[0].text, 'Showers');
+  assert.equal(s.now.text, 'Mostly sunny');
+  assert.equal(describe('heavyrainandthunder'), 'Heavy rain and thunder');
+});

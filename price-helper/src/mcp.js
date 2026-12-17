@@ -103,8 +103,9 @@ async function visaFor(passports, env) {
   }
   return out;
 }
-const fareLine = (f, cur) => `${money(f.price, cur)} (${[f.airlineName, f.stops === 0 ? 'nonstop' : f.stops ? f.stops + ' stop' + (f.stops > 1 ? 's' : '') : '', fdate(f.dep) + (f.ret ? '–' + fdate(f.ret) : '')].filter(Boolean).join(', ')})`;
-const BASIS = 'Indicative fares other travellers found recently on Aviasales, per adult; not a quote for your party, and children, bags and seats cost extra. Confirm the price on the booking site.';
+const ageOf = f => K.fareAge(f.foundAt || f.found_at, today());
+const fareLine = (f, cur) => { const g = ageOf(f); return `${money(f.price, cur)} (${[f.airlineName, f.stops === 0 ? 'nonstop' : f.stops ? f.stops + ' stop' + (f.stops > 1 ? 's' : '') : '', fdate(f.dep) + (f.ret ? '–' + fdate(f.ret) : ''), g ? g.text + (g.stale ? ', may have changed' : '') : ''].filter(Boolean).join(', ')})`; };
+const BASIS = 'Indicative fares other travellers found recently on Aviasales (each says when it was last seen), per adult; not a quote for your party, and children, bags and seats cost extra. Confirm the price on the booking site.';
 
 // ---------- tools ----------
 const S = (props, required = []) => ({ type: 'object', properties: props, required, additionalProperties: false });
@@ -152,10 +153,10 @@ const TOOLS = [
     run: checkVisa
   },
   {
-    name: 'destination_weather', title: 'Weather by month',
-    description: 'Typical daytime high for each month, the rainy months, and the best months for the beach, snow or sightseeing at a destination. Long-term averages, not forecasts.',
+    name: 'destination_weather', title: 'Weather forecast and by month',
+    description: 'The live forecast for the next week or so at a destination (MET Norway), plus the typical daytime high for each month, the rainy months, and the best months for the beach, snow or sightseeing (long-term averages).',
     inputSchema: S({ destination: str('Destination airport code or city.') }, ['destination']),
-    annotations: { title: 'Weather by month', ...RO, openWorldHint: false },
+    annotations: { title: 'Weather forecast and by month', ...RO },
     run: weather
   },
   {
@@ -203,12 +204,12 @@ async function findDestinations(args, env, h) {
     destination: c.a.city, country: c.a.country, airport: c.a.c,
     typical_high_c: hiOf(c.a, t.month - 1), rainy_season: wetOf(c.a, t.month - 1),
     flight: (c.actualTime ? 'journey ' : 'about ') + K.fmtDur(c.time) + (c.actualTime ? '' : ' nonstop (distance estimate)'),
-    fare_per_adult: c.fare ? { price: c.fare.price, currency: cur, airline: c.fare.airlineName, stops: c.fare.stops, depart: c.fare.dep, return: c.fare.ret || null, dates_differ_by_days: c.fare.shiftDays || 0, link: c.fare.link || null } : null,
+    fare_per_adult: c.fare ? { price: c.fare.price, currency: cur, airline: c.fare.airlineName, stops: c.fare.stops, depart: c.fare.dep, return: c.fare.ret || null, dates_differ_by_days: c.fare.shiftDays || 0, found_at: c.fare.foundAt || null, link: c.fare.link || null } : null,
     visa: c.visa ? { level: c.visa.level, summary: c.visa.short } : null,
     why: c.factors.slice(0, 3), watch_out: c.issues.slice(0, 2),
     compare_and_plan: finder(o, c.a, t.d1, t.d2), guide: guide(c.a)
   }));
-  const lines = items.map((d, i) => `${i + 1}. **${d.destination}, ${d.country}** (${d.airport}): typically ${d.typical_high_c}°C${d.rainy_season ? ', rainy season' : ''}; ${d.flight}${d.fare_per_adult ? `; recent fare from ${fareLine({ price: d.fare_per_adult.price, airlineName: d.fare_per_adult.airline, stops: d.fare_per_adult.stops, dep: d.fare_per_adult.depart, ret: d.fare_per_adult.return }, cur)} per adult` : '; no recent fare saved'}${d.visa ? `; visa: ${d.visa.summary}` : ''}${d.watch_out.length ? `. Watch out: ${d.watch_out.join('; ')}` : ''}. [Compare & plan](${d.compare_and_plan})`);
+  const lines = items.map((d, i) => `${i + 1}. **${d.destination}, ${d.country}** (${d.airport}): typically ${d.typical_high_c}°C${d.rainy_season ? ', rainy season' : ''}; ${d.flight}${d.fare_per_adult ? `; recent fare from ${fareLine({ price: d.fare_per_adult.price, airlineName: d.fare_per_adult.airline, stops: d.fare_per_adult.stops, dep: d.fare_per_adult.depart, ret: d.fare_per_adult.return, foundAt: d.fare_per_adult.found_at }, cur)} per adult` : '; no recent fare saved'}${d.visa ? `; visa: ${d.visa.summary}` : ''}${d.watch_out.length ? `. Watch out: ${d.watch_out.join('; ')}` : ''}. [Compare & plan](${d.compare_and_plan})`);
   const head = `Holiday ideas from ${o.city} (${o.c}), ${fdate(t.d1)}${t.d2 ? ' – ' + fdate(t.d2) : ', one way'}, for ${K.partyText(p)}${exp.length ? ', ' + exp.join(', ') : ''}:`;
   const text = [head, ...lines, '', fareNote || BASIS, `More options: ${finder(o, null, t.d1, t.d2)}`].join('\n');
   return { text, data: { from: o.c, depart: t.d1, return: t.d2 || null, currency: cur, basis: fareNote || BASIS, destinations: items } };
@@ -226,11 +227,11 @@ async function getFares(args, env, h) {
   let rows = a ? (j.offers || []) : (j.cheapest || []).filter(f => !D.byCode[f.destAirport] || D.byCode[f.destAirport].iso !== o.iso);
   rows = rows.slice(0, n);
   const name = c => (D.byCode[c] ? D.byCode[c].city : c);
-  const items = rows.map(f => ({ to: f.destAirport, destination: name(f.destAirport), price_per_adult: f.price, currency: cur, airline: f.airlineName, low_cost: f.lowCost, stops: f.stops, depart: f.dep, return: f.ret || null, dates_differ_by_days: f.shiftDays || 0, link: f.link || null }));
+  const items = rows.map(f => ({ to: f.destAirport, destination: name(f.destAirport), price_per_adult: f.price, currency: cur, airline: f.airlineName, low_cost: f.lowCost, stops: f.stops, depart: f.dep, return: f.ret || null, dates_differ_by_days: f.shiftDays || 0, found_at: f.foundAt || null, link: f.link || null }));
   const title = a ? `Recent fares ${o.city} (${o.c}) → ${a.city} (${a.c})` : `Cheapest recent fares from ${o.city} (${o.c})`;
   const text = items.length
     ? [`${title}, ${fdate(t.d1)}${t.d2 ? ' – ' + fdate(t.d2) : ', one way'}${j.approx ? ' (none saved for the exact dates; these are within ' + (j.nearDays || 3) + ' days)' : ''}:`,
-      ...items.map(f => `- ${a ? '' : `**${f.destination}** (${f.to}): `}${fareLine({ price: f.price_per_adult, airlineName: f.airline, stops: f.stops, dep: f.depart, ret: f.return }, cur)}${f.link ? ` [see fare](${f.link})` : ''}`),
+      ...items.map(f => `- ${a ? '' : `**${f.destination}** (${f.to}): `}${fareLine({ price: f.price_per_adult, airlineName: f.airline, stops: f.stops, dep: f.depart, ret: f.return, foundAt: f.found_at }, cur)}${f.link ? ` [see fare](${f.link})` : ''}`),
       '', BASIS, `Compare all booking sites: ${finder(o, a, t.d1, t.d2)}`].join('\n')
     : `No recent fares were saved for ${a ? 'this route' : 'this airport'} near these dates. That doesn't mean there are no flights: check live prices at ${finder(o, a, t.d1, t.d2)}`;
   return { text, data: { from: o.c, to: a ? a.c : null, depart: t.d1, return: t.d2 || null, currency: cur, approx: !!j.approx, basis: BASIS, fares: items } };
@@ -252,7 +253,7 @@ async function checkVisa(args, env) {
   return { text, data: { destination: dest.iso, results: res, passport_notes: notes } };
 }
 
-function weather(args) {
+async function weather(args, env, h) {
   const a = place(args.destination, 'destination'), cl = D.CLIM[a.c];
   if (!cl) throw new UserError('No weather data for this destination.');
   const months = MONTHS.map((m, i) => ({ month: m, typical_high_c: cl.hi[i], rainy: cl.wet.includes(i + 1) }));
@@ -260,9 +261,14 @@ function weather(args) {
   const beach = a.tags.includes('b') ? pick(i => cl.hi[i] >= 24 && !cl.wet.includes(i + 1)) : [];
   const snow = a.tags.includes('w') ? pick(i => cl.hi[i] <= 6) : [];
   const sights = pick(i => cl.hi[i] >= 12 && cl.hi[i] <= 30 && !cl.wet.includes(i + 1));
-  const text = [`Typical weather in ${a.city}, ${a.country} (long-term averages, not a forecast):`, months.map(m => `${m.month.slice(0, 3)} ${m.typical_high_c}°C${m.rainy ? ' (rainy)' : ''}`).join(' · '),
+  let fc = null;
+  try { const r = h && h.forecast ? await h.forecast(a.c) : null; fc = r && r.status === 200 ? r.body : null; } catch (e) { fc = null; }
+  const fcLines = fc ? [`Forecast for ${a.city} now: ${fc.now.tempC != null ? Math.round(fc.now.tempC) + '°C' : ''}${fc.now.text ? ', ' + fc.now.text.toLowerCase() : ''}.`,
+    fc.days.slice(0, 7).map(d => `${fdate(d.date)}: ${d.highC}°/${d.lowC}°C${d.text ? ' ' + d.text.toLowerCase() : ''}${d.rainMm >= 1 ? ', ' + d.rainMm + ' mm rain' : ''}`).join(' · '),
+    `(${fc.source}, updated ${String(fc.updatedAt || fc.checkedAt).slice(0, 16).replace('T', ' ')} UTC.)`, ''] : [];
+  const text = [...fcLines, `Typical weather in ${a.city}, ${a.country} (long-term averages, not a forecast):`, months.map(m => `${m.month.slice(0, 3)} ${m.typical_high_c}°C${m.rainy ? ' (rainy)' : ''}`).join(' · '),
     beach.length ? `Beach weather (24°C+, outside the rainy season): ${beach.join(', ')}.` : '', snow.length ? `Snow season: ${snow.join(', ')}.` : '', sights.length ? `Comfortable for sightseeing: ${sights.join(', ')}.` : '', `Guide: ${guide(a)}`].filter(Boolean).join('\n');
-  return { text, data: { destination: a.c, months, beach_months: beach, snow_months: snow, sightseeing_months: sights, guide: guide(a) } };
+  return { text, data: { destination: a.c, forecast: fc ? { now: fc.now, days: fc.days, updated_at: fc.updatedAt, source: fc.source } : null, months, beach_months: beach, snow_months: snow, sightseeing_months: sights, guide: guide(a) } };
 }
 
 function planDays(args) {

@@ -687,12 +687,24 @@ function normalizeFeedOffer(f, cur) {
   };
 }
 
+// How long ago a cached fare was last seen by a real search. `today` is 'YYYY-MM-DD' (local).
+// Fares older than STALE_DAYS are flagged: airline prices move daily, so they may have changed.
+const STALE_DAYS = 3;
+function fareAge(foundAt, today) {
+  const f = /^\d{4}-\d{2}-\d{2}/.test(String(foundAt || '')) ? String(foundAt).slice(0, 10) : '';
+  if (!f || !/^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) return null;
+  const days = Math.max(0, Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(f + 'T00:00:00Z')) / 864e5));
+  if (!isFinite(days)) return null;
+  const text = days === 0 ? 'seen today' : days === 1 ? 'seen yesterday' : `seen ${days} days ago`;
+  return { days, date: f, text, stale: days > STALE_DAYS };
+}
+
 const core = {
   digits, toMinor, fmtMinor, DAY, ymd, nightsBetween, addDaysStr,
   validateParty, seatsOf, peopleOf, partyText, partyCounts,
   comparable, rankOffers, itinKey, groupOffers,
   km, estMinutes, fmtDur, nearbyAirports, originCodes,
-  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, groupVisa, lccLink, lowCostFor, lccFares, stayAndGetAround, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
+  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, groupVisa, lccLink, lowCostFor, lccFares, fareAge, STALE_DAYS, stayAndGetAround, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
   LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull, dateFit
 };
 if (typeof module === 'object' && module.exports) module.exports = core; else root.FFCORE = core;

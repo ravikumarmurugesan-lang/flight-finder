@@ -120,8 +120,14 @@ Legal pages: [privacy.html](privacy.html) and [affiliate-disclosure.html](affili
 - The site never assumes a starting airport: if the visitor's location can't be worked out, it asks them to choose one (and saves nothing until they do).
 - The "Where's warm" month pages group ideas by region instead of measuring from one European airport.
 
+## Freshness
+
+- **Fares**: the Travelpayouts Data API returns fares that real Aviasales searches found and cached. The price helper reads the day each fare was last seen from the `search_date` in its link (`foundAt`), and the site, guide pages and connector show "seen today / N days ago", flagging fares older than 3 days as "may have changed". The helper caches answers for 10 minutes (upstream 5). Truly live, bookable prices would need Travelpayouts' real-time Flight Search API, which requires partner approval.
+- **Weather**: `/weather?code=XXX` on the price helper returns the live forecast for a destination airport from [MET Norway's Locationforecast API](https://api.met.no/) (free including commercial use, CC BY 4.0, attributed on the page), cached an hour per airport. The Trip view shows it for the trip dates when they're within range, and the day plan shows each day's forecast. Monthly averages stay labelled as typical weather.
+- **Visas**: `.github/workflows/visa-refresh.yml` downloads the Passport Index dataset every Monday and commits rebuilt `visa/*.json` only when the rules changed.
+
 ## Claude connector (MCP)
 
-`price-helper/src/mcp.js` serves a remote MCP server at `https://holidayflightfinder-prices.ravikumarmurugesan.workers.dev/mcp` (Streamable HTTP, stateless JSON, no login). Six read-only tools reuse the site's own logic (`js/core.js`, `js/data.js`, `js/places.js`) and the price helper's 30-minute fare cache:
+`price-helper/src/mcp.js` serves a remote MCP server at `https://holidayflightfinder-prices.ravikumarmurugesan.workers.dev/mcp` (Streamable HTTP, stateless JSON, no login). Six read-only tools reuse the site's own logic (`js/core.js`, `js/data.js`, `js/places.js`) and the price helper's 10-minute fare cache:
 `find_destinations`, `get_fares`, `check_visa`, `destination_weather`, `plan_days`, `booking_links`.
 Fares keep the site's rules: per adult, labelled indicative, never multiplied into a family price. Requests are limited to 120 a minute per caller IP (best effort, per Worker instance). Users add it in Claude under Settings → Connectors → Add custom connector; see `claude.html`. Test with `npx @modelcontextprotocol/inspector --cli <url> --transport http --method tools/list`.
