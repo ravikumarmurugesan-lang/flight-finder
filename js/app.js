@@ -576,10 +576,57 @@ function renderWx(a) {
     <p class="hint">${tripDays.length ? '' : 'Your trip is beyond the forecast range, so plan on the typical weather for the month. '}Live forecast: <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0).</p>`;
 }
 
+// ---------------- Live family price (Duffel via the price helper; a real airline search, so only on request) ----------------
+const liveState = {};
+const liveKey = a => [origin() ? origin().c : '', a.c, st.d1, rt() ? st.d2 : '', party.adults, party.kids.map(k => k.age).join('.'), st.cab].join('|');
+const fmtCur = (v, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(+v); } catch (e) { return cur + ' ' + Math.round(+v); } };
+const hm = iso => String(iso || '').slice(11, 16);
+const airlineSite = name => { const n = String(name || '').toLowerCase(); const x = D.AIR.find(z => z.n.toLowerCase() === n); return x ? 'https://www.' + x.w + '/' : ''; };
+async function loadLive(a) {
+  const k = liveKey(a); liveState[k] = { state: 'loading' }; renderLive(a);
+  const q = new URLSearchParams({ origin: origin().c, dest: a.c, d1: st.d1, adults: party.adults, cabin: st.cab });
+  if (rt()) q.set('d2', st.d2);
+  if (party.kids.length) q.set('ages', party.kids.map(x => x.age).join(','));
+  try {
+    const r = await fetch(PRICE_API + '/live?' + q);
+    const j = await r.json().catch(() => ({}));
+    liveState[k] = r.ok ? { state: 'ok', ...j } : { state: r.status === 429 ? 'busy' : r.status === 503 ? 'off' : 'error' };
+  } catch (e) { liveState[k] = { state: 'error' }; }
+  if (offDest === a.c) renderLive(a);
+}
+let liveOn; // undefined until the price helper says whether live prices are set up (503 = not yet)
+function renderLive(a) {
+  const el = $('liveBox'); if (!el) return;
+  if (!PRICE_API || FX || !origin() || liveState.off) { el.innerHTML = ''; return; }
+  if (liveOn === undefined) { liveOn = null; fetch(PRICE_API + '/live').then(r => { liveOn = r.status !== 503 && r.status !== 404; }, () => { liveOn = false; }).then(() => { if (offDest) renderLive(byCode[offDest]); }); }
+  if (!liveOn) { el.innerHTML = ''; return; }
+  const k = liveKey(a), L = liveState[k], who = K.partyText(party), g = K.LINKS.google(routeTo(a), tripObj()).url;
+  const head = `<h3>Live price for ${esc(who)}</h3>`;
+  if (!L) { el.innerHTML = `${head}<p class="hint">Ask the airlines now for ${esc(origin().city)} → ${esc(a.city)}, ${esc(fmtD(st.d1))}${rt() ? ' – ' + esc(fmtD(st.d2)) : ''}: a real total for everyone, children's fares and taxes included.</p><button type="button" class="btn go" id="liveGo">Check live price now</button>`; $('liveGo').onclick = () => loadLive(a); return; }
+  if (L.state === 'loading') { el.innerHTML = `${head}<p class="hint"><span class="spin"></span>Asking the airlines… this takes up to 20 seconds.</p>`; return; }
+  if (L.state === 'off') { liveState.off = true; el.innerHTML = ''; return; }
+  if (L.state !== 'ok') { el.innerHTML = `${head}<p class="hint">${L.state === 'busy' ? 'Too many live checks from here in the last hour. Try again later, or' : 'Live prices are unavailable right now.'} <a href="${esc(g)}" target="_blank" rel="noopener">Check on Google Flights ↗</a></p>`; return; }
+  if (!L.offers || !L.offers.length) { el.innerHTML = `${head}<p class="hint">No airline returned a fare for these dates and travellers. <a href="${esc(g)}" target="_blank" rel="noopener">Check on Google Flights ↗</a></p>`; return; }
+  const low = Math.min(...L.offers.map(o => +o.total));
+  const sl = s => `${hm(s.dep)}→${hm(s.arr)} ${s.stops === 0 ? 'nonstop' : s.stops + ' stop' + (s.stops > 1 ? 's' : '') + (s.via.length ? ' via ' + s.via.join(', ') : '')}${s.durMin ? ' · ' + K.fmtDur(s.durMin) : ''}`;
+  const bag = s => s.bags.checked > 0 ? `${s.bags.checked} checked bag${s.bags.checked > 1 ? 's' : ''} each` : s.bags.checked === 0 ? 'no checked bag' : '';
+  el.innerHTML = `${head}${L.testMode ? '<p class="fmsg near"><b>Test data:</b> the live-price service is in test mode, so these fares are fictional.</p>' : ''}
+  <div class="tablewrap"><table class="ftab live"><thead><tr><th>Airline</th><th>Total for ${esc(who)}</th><th>Flights</th><th>Bags &amp; rules</th><th></th></tr></thead><tbody>
+  ${L.offers.map(o => { const site = airlineSite(o.airline); return `<tr class="${+o.total === low ? 'cheap' : ''}"><td><b>${esc(o.airline)}</b>${+o.total === low ? '<span class="tag h">Cheapest now</span>' : ''}<small>${esc(o.slices.map(s => s.flights.join('+')).join(' / '))}</small></td>
+    <td class="p">${esc(fmtCur(o.total, o.currency))}<small>all travellers, taxes included</small></td>
+    <td>${o.slices.map(s => `<small>${esc(sl(s))}</small>`).join('')}</td>
+    <td><small>${esc([bag(o.slices[0]), o.slices[0].fareBrand, o.refundable === true ? 'refundable' : o.refundable === false ? 'non-refundable' : '', o.changeable === true ? 'changes allowed' : ''].filter(Boolean).join(' · ') || 'See airline')}</small></td>
+    <td><a class="btn ${+o.total === low ? 'go' : 'swap'}" href="${esc(site || g)}" target="_blank" rel="noopener">${site ? 'Book with ' + esc(o.airline) : 'Find this flight'} ↗</a></td></tr>`; }).join('')}
+  </tbody></table></div>
+  <p class="hint"><span class="qs ok">Live</span> Priced by the airlines ${L.cached ? 'in the last 15 minutes' : 'just now'} (${esc(timeStr(L.checkedAt))}) via Duffel, for your whole party with children's ages. Fares can change until booked, and the airline's own site may differ slightly.${party.kids.some(x => x.age < 2) ? ' Babies under 2 are priced on a lap; a seat for them costs more.' : ''}</p>
+  <p><button type="button" class="btn swap" id="liveAgain">Check again</button></p>`;
+  $('liveAgain').onclick = () => loadLive(a);
+}
+
 function renderOffers() {
   if (!offDest) return;
   const a = byCode[offDest], r = routeTo(a), t = tripObj(), p = offerProvider();
-  renderLcc(a, r, t); renderAround($('around'), a); renderWx(a);
+  renderLcc(a, r, t); renderAround($('around'), a); renderWx(a); renderLive(a);
   $('offH').textContent = `Flight offers: ${origin().city} → ${a.city}`;
   $('offPlan').dataset.plan = a.c; $('offPlan').textContent = `Plan the days in ${a.city}`;
   renderEntry(a);

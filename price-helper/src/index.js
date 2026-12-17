@@ -16,6 +16,7 @@ import { places } from './places.js';
 import { trending } from './trending.js';
 import { mcp, MCP_CORS } from './mcp.js';
 import { forecastFor } from './weather.js';
+import { liveFares } from './live.js';
 
 const API = 'https://api.travelpayouts.com/aviasales/v3/prices_for_dates';
 const AIRLINES = 'https://api.travelpayouts.com/data/en/airlines.json';
@@ -36,7 +37,7 @@ export default {
       return mcp(req, env, ctx, { fares: (kind, q) => cachedFares(kind, q, env, ctx, url.origin), forecast: code => forecastFor(code, ctx) });
     }
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (req.method !== 'GET' || !['/prices', '/discover', '/places', '/where', '/trending', '/weather'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
+    if (req.method !== 'GET' || !['/prices', '/discover', '/places', '/where', '/trending', '/weather', '/live'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
     if (url.pathname === '/where') {
       if (!allowed.includes(origin)) return json({ error: 'forbidden' }, 403, cors);
       return json(whereFrom(req.cf), 200, { ...cors, 'Cache-Control': 'private, no-store' });
@@ -47,6 +48,13 @@ export default {
       if (limited(req.headers.get('CF-Connecting-IP') || '')) return json({ error: 'rate_limited' }, 429, cors);
       const r = await places(env, url.searchParams);
       return json(r.body, r.status, { ...cors, 'Cache-Control': 'private, max-age=3600' });
+    }
+    if (url.pathname === '/live') {
+      // Each call is a paid airline search: the site only, a few per visitor per hour.
+      if (!allowed.includes(origin)) return json({ error: 'forbidden' }, 403, cors);
+      if (limited('live:' + (req.headers.get('CF-Connecting-IP') || ''), Date.now(), 10)) return json({ error: 'rate_limited' }, 429, cors);
+      const r = await liveFares(env, url.searchParams, ctx);
+      return json(r.body, r.status, { ...cors, 'Cache-Control': 'private, no-store' });
     }
     if (url.pathname === '/weather') {
       if (!allowed.includes(origin)) return json({ error: 'forbidden' }, 403, cors);

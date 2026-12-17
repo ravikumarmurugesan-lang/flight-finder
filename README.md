@@ -126,6 +126,10 @@ Legal pages: [privacy.html](privacy.html) and [affiliate-disclosure.html](affili
 - **Weather**: `/weather?code=XXX` on the price helper returns the live forecast for a destination airport from [MET Norway's Locationforecast API](https://api.met.no/) (free including commercial use, CC BY 4.0, attributed on the page), cached an hour per airport. The Trip view shows it for the trip dates when they're within range, and the day plan shows each day's forecast. Monthly averages stay labelled as typical weather.
 - **Visas**: `.github/workflows/visa-refresh.yml` downloads the Passport Index dataset every Monday and commits rebuilt `visa/*.json` only when the rules changed.
 
+## Live family prices (Duffel)
+
+`price-helper/src/live.js` serves `/live?origin=LGW&dest=LIS&d1=…&d2=…&adults=2&ages=4,7&cabin=economy`. It asks the airlines through [Duffel](https://duffel.com) for a priced total for the exact party (children's ages, taxes, included bags, refund and change rules) and returns the cheapest few plus the cheapest nonstop and the fastest. The Trip view shows it only when the visitor clicks "Check live price now", because each call is a real airline search (Duffel includes 1,500 searches per booking and charges for searches beyond that; with no bookings, 1,500 a month). Answers are cached 15 minutes per trip; only the site's origin may call, 10 times an hour per visitor. Until the `DUFFEL_TOKEN` Worker secret is set, `/live` answers 503 and the panel stays hidden. Travelpayouts still powers discovery and "where can we go" ideas.
+
 ## Claude connector (MCP)
 
 `price-helper/src/mcp.js` serves a remote MCP server at `https://holidayflightfinder-prices.ravikumarmurugesan.workers.dev/mcp` (Streamable HTTP, stateless JSON, no login). Six read-only tools reuse the site's own logic (`js/core.js`, `js/data.js`, `js/places.js`) and the price helper's 10-minute fare cache:

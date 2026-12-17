@@ -181,3 +181,18 @@ test('weather summary groups MET Norway series into days', () => {
   assert.equal(s.now.text, 'Mostly sunny');
   assert.equal(describe('heavyrainandthunder'), 'Heavy rain and thunder');
 });
+
+import { parseLive, pick } from '../price-helper/src/live.js';
+test('live fares: query checks and offer picking', () => {
+  const sp = o => new URLSearchParams(o);
+  assert.equal(parseLive(sp({ origin: 'LGW', dest: 'LIS', d1: '2027-01-20', d2: '2027-01-27', adults: '2', ages: '7,1' }), '2026-12-17').ages.join(), '1,7');
+  assert.equal(parseLive(sp({ origin: 'LGW', dest: 'LGW', d1: '2027-01-20' }), '2026-12-17').error, 'airports');
+  assert.equal(parseLive(sp({ origin: 'LGW', dest: 'LIS', d1: '2026-01-20' }), '2026-12-17').error, 'dates');
+  assert.equal(parseLive(sp({ origin: 'LGW', dest: 'LIS', d1: '2027-01-20', adults: '1', ages: '0,1' }), '2026-12-17').error, 'infants');
+  const seg = (f, t, dep, arr, n) => ({ origin: { iata_code: f }, destination: { iata_code: t }, departing_at: dep, arriving_at: arr, marketing_carrier: { iata_code: 'ZZ' }, marketing_carrier_flight_number: n, passengers: [{ baggages: [{ type: 'checked', quantity: 1 }, { type: 'carry_on', quantity: 1 }] }] });
+  const off = (id, total, segs, dur) => ({ id, total_amount: total, total_currency: 'GBP', owner: { name: 'Duffel Airways', iata_code: 'ZZ' }, conditions: { refund_before_departure: { allowed: false } }, slices: [{ duration: dur, segments: segs }] });
+  const r = pick([off('a', '400.00', [seg('LGW', 'MAD', 'x', 'y', '1'), seg('MAD', 'LIS', 'x', 'y', '2')], 'PT6H'), off('b', '520.10', [seg('LGW', 'LIS', '2027-01-20T07:00:00', '2027-01-20T09:45:00', '3')], 'PT2H45M')], 1);
+  assert.equal(r.count, 2); assert.equal(r.offers.length, 2);
+  assert.equal(r.offers[0].slices[0].stops, 1); assert.deepEqual(r.offers[0].slices[0].via, ['MAD']);
+  assert.equal(r.offers[1].slices[0].durMin, 165); assert.equal(r.offers[1].slices[0].bags.checked, 1); assert.equal(r.offers[0].refundable, false);
+});

@@ -344,3 +344,10 @@ body.needfrom #dstate,body.needfrom #short,body.needfrom #trendS,body.needfrom #
 .wxdays li b{font-size:18px}
 .wxnow .hint{margin:4px 0 0;font-size:12px}
 .wxday{font-size:13px;font-weight:500;opacity:.85;margin-left:8px;white-space:nowrap}
+
+/* Live family price (Duffel) */
+.livebox:empty{display:none}
+.livebox{margin:6px 0 18px;padding:14px 16px;border-radius:14px;border:2px solid light-dark(#1b7fa3,#6cc6e6);background:light-dark(#f4fbfe,#10262f)}
+.livebox h3{margin:0 0 6px;font-size:19px}
+.livebox td small{display:block}
+.qs.ok{background:light-dark(#d9f3e3,#1d4a31);color:light-dark(#11603a,#9ee7bd)}
