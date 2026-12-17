@@ -322,3 +322,9 @@ form{border-radius:22px}
 .stease{margin-top:12px;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--line);background:var(--card);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
 .stease small{flex-basis:100%;color:var(--mut)}
 .stease a{font-weight:700}.stease .more{font-weight:600;font-size:14px}
+/* No airport known yet: ask for it instead of assuming one */
+.needbox{display:none}
+body.needfrom .needbox{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:16px 18px;border-radius:16px;background:var(--t-sun);border:1.5px solid var(--line);margin:10px 0}
+.needbox p{margin:0;font-weight:600;flex:1 1 280px}
+body.needfrom #dstate,body.needfrom #short,body.needfrom #trendS,body.needfrom #destS,body.needfrom #warmS,body.needfrom .curpick{display:none!important}
+.needmsg{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--t-sun);font-weight:600;color:light-dark(#6b4100,#ffe2a8)}

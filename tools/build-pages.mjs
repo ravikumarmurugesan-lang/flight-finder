@@ -29,7 +29,7 @@ const HUBS = ('FRA MUC BER DUS HAM STR CGN LHR MAN EDI DUB AMS CDG NCE LYS BRU Z
   'SYD MEL BNE PER AKL').split(' ');
 for (const o of HUBS) if (!D.byCode[o]) throw new Error('hub not in data: ' + o);
 const MIDEAST = new Set(['AE', 'QA', 'SA', 'OM', 'KW', 'BH', 'JO', 'IL', 'LB', 'IQ', 'IR', 'YE']);
-const REGIONS = [['EU', 'Europe'], ['ME', 'Middle East'], ['AS', 'Asia'], ['AF', 'Africa'], ['AM', 'The Americas'], ['OC', 'Australia & New Zealand']];
+const REGIONS = [['EU', 'Europe'], ['ME', 'Middle East'], ['AS', 'Asia'], ['AF', 'Africa'], ['AM', 'The Americas'], ['OC', 'Australia & the Pacific']];
 const regionOf = a => MIDEAST.has(a.iso) ? 'ME' : (a.cont === 'NA' || a.cont === 'SA') ? 'AM' : a.cont;
 const fromPage = o => `/cheap-flights-from/${K.slug(D.byCode[o].city)}.html`;
 const hubLinks = list => `<ul class="links">${list.map(o => `<li><a href="${fromPage(o)}">${esc(D.byCode[o].city)} (${o})</a></li>`).join('')}</ul>`;
@@ -103,9 +103,10 @@ for (const a of dests) {
   const adultPlan = K.buildAgenda({ acts, city: a.city, tags: a.tags, nights: 3, rt: true, party: { adults: 2, kids: [] }, exp: [], month: best + 1, clim: cl });
   const planHtml = r => `<ol class="plan">${r.days.map(d => `<li class="d"><b>Day ${d.n}</b>${d.items.map(i => `<span>${esc(i.when)}: ${esc(i.name)}</span>`).join('')}</li>`).join('')}</ol>`;
   const goodFor = [beachM && `a beach holiday in ${beachM}`, snowM && `snow and winter trips in ${snowM}`, cityM && /[cs]/.test(a.tags) && `sightseeing in ${cityM}`].filter(Boolean);
-  const from = HUBS.filter(h => h !== a.c && D.byCode[h].iso !== a.iso).slice(0, 8);
+  const fromOk = h => h !== a.c && D.byCode[h].iso !== a.iso;
+  const from = [...new Set([...HUBS.filter(fromOk).sort((x, y) => K.km(D.byCode[x], a) - K.km(D.byCode[y], a)).slice(0, 5), ...['LHR', 'DXB', 'SIN', 'JFK', 'SYD', 'JNB'].filter(fromOk)])].slice(0, 9);
   const same = D.ALL.filter(x => x.iso === a.iso && x.c !== a.c && x.c !== 'HHN');
-  const desc = `${a.city}, ${a.country}: ${goodFor.length ? 'best for ' + goodFor.join('; ') + '. ' : ''}Weather by month, ${acts.length ? 'things to do with kids, ' : ''}a day-by-day family plan and flight times from Europe.`;
+  const desc = `${a.city}, ${a.country}: ${goodFor.length ? 'best for ' + goodFor.join('; ') + '. ' : ''}Weather by month, ${acts.length ? 'things to do with kids, ' : ''}a day-by-day family plan and flight times from airports worldwide.`;
   write(pageOf(a), page({
     path: pageOf(a),
     title: `${a.city} holidays: weather by month, things to do & family plan | Holiday Flight Finder`,
@@ -148,29 +149,30 @@ write('/destinations/', page({
 }), '0.8');
 
 // ---------- Where's warm by month ----------
-const EUROPE_FROM = 'FRA';
+// Worldwide: places are grouped by region, not measured from one departure airport. The finder
+// works out flight times from the visitor's own airport.
+const ideal = (a, m) => Math.abs(hi(a, m) - 29);
+const byRegion = (list, cap) => REGIONS.map(([r, n]) => [n, list.filter(a => regionOf(a) === r).slice(0, cap)]).filter(([, l]) => l.length);
 for (let m = 0; m < 12; m++) {
-  const M = MONTHS[m], fra = D.byCode[EUROPE_FROM];
-  const mins = a => K.estMinutes(K.km(fra, a));
-  const card = a => `<div class="card"><h3><a href="${pageOf(a)}">${esc(a.city)}</a></h3><p>${esc(a.country)} · typically <b>${hi(a, m)}°C</b></p><p class="note">About ${K.fmtDur(mins(a))} from Frankfurt</p><p><a href="/?to=${a.c}&d1=${nextDate(m)}">Compare flights</a></p></div>`;
-  const beach = dests.filter(a => beachOk(a, m)).sort((x, y) => mins(x) - mins(y));
-  const near = beach.filter(a => mins(a) <= 330), far = beach.filter(a => mins(a) > 330);
-  const mild = dests.filter(a => beachMild(a, m) && mins(a) <= 330).sort((x, y) => mins(x) - mins(y));
-  const city = dests.filter(a => a.cont === 'EU' && cityOk(a, m) && a.tags.includes('s')).sort((x, y) => mins(x) - mins(y)).slice(0, 16);
-  const snow = dests.filter(a => snowOk(a, m)).sort((x, y) => mins(x) - mins(y));
-  const parks = dests.filter(a => a.tags.includes('p') && hi(a, m) >= 8 && !wet(a, m)).sort((x, y) => mins(x) - mins(y));
-  const sec = (h, l, note) => l.length ? `<h2>${h}</h2>${note ? `<p class="note">${note}</p>` : ''}<div class="grid">${l.map(card).join('')}</div>` : '';
+  const M = MONTHS[m];
+  const card = a => `<div class="card"><h3><a href="${pageOf(a)}">${esc(a.city)}</a></h3><p>${esc(a.country)} · typically <b>${hi(a, m)}°C</b></p><p><a href="/?to=${a.c}&d1=${nextDate(m)}">Compare flights</a></p></div>`;
+  const beach = dests.filter(a => beachOk(a, m)).sort((x, y) => ideal(x, m) - ideal(y, m));
+  const mild = dests.filter(a => beachMild(a, m)).sort((x, y) => x.city.localeCompare(y.city));
+  const city = dests.filter(a => cityOk(a, m) && a.tags.includes('s')).sort((x, y) => Math.abs(hi(x, m) - 22) - Math.abs(hi(y, m) - 22));
+  const snow = dests.filter(a => snowOk(a, m)).sort((x, y) => hi(x, m) - hi(y, m));
+  const parks = dests.filter(a => a.tags.includes('p') && hi(a, m) >= 8 && !wet(a, m)).sort((x, y) => x.city.localeCompare(y.city));
+  const sec = (h, l, note, cap = 12) => { const g = byRegion(l, cap); return g.length ? `<h2>${h}</h2>${note ? `<p class="note">${note}</p>` : ''}${g.map(([n, x]) => `<h3>${esc(n)}</h3><div class="grid">${x.map(card).join('')}</div>`).join('')}` : ''; };
+  const top = byRegion(beach, 1).map(([, x]) => x[0].city);
   write(`/when/${msl(m)}.html`, page({
     path: `/when/${msl(m)}.html`,
-    title: `Where is warm in ${M}? Beach, city and ${[11, 0, 1, 2].includes(m) ? 'snow' : 'family'} holidays from Europe | Holiday Flight Finder`,
-    desc: `Where to go in ${M}: ${near.slice(0, 4).map(a => a.city).join(', ')}${near.length ? ' and more' : ''} for beach weather within a few hours of Europe, plus long-haul sun, city breaks${snow.length ? ', snow trips' : ''} and theme parks, with typical temperatures.`,
-    h1: `Where's warm in ${M}?`, lead: `Holiday ideas for ${M}, matched to typical weather: beach weather means a typical high of 24°C or more outside the rainy season.`,
+    title: `Where is warm in ${M}? Beach, city and ${[11, 0, 1, 2, 5, 6, 7].includes(m) ? 'snow' : 'family'} holidays worldwide | Holiday Flight Finder`,
+    desc: `Where to go in ${M}: beach weather in ${top.slice(0, 5).join(', ')}${top.length ? ' and more' : ''}, plus city breaks${snow.length ? ', snow trips' : ''} and theme parks in Europe, the Middle East, Asia, Africa, the Americas and the Pacific, with typical temperatures.`,
+    h1: `Where's warm in ${M}?`, lead: `Holiday ideas for ${M} around the world, matched to typical weather: beach weather means a typical high of 24°C or more outside the rainy season. The finder shows flight times and fares from your own airport.`,
     crumbs: [{ name: "Where's warm", path: '/when/' }, { name: M, path: `/when/${msl(m)}.html` }],
-    body: `<div class="cta"><a class="btn go" href="/?region=EU&exp=beach&d1=${nextDate(m)}">Find beach holidays in ${M}</a><a class="btn alt" href="/last-minute-flights.html">Last-minute fares</a></div>
-${sec(`Beach weather within about 5½ hours of Frankfurt`, near, near.length ? '' : '')}${!near.length ? `<p class="note">No beach destination within about 5½ hours of Frankfurt is typically 24°C or warmer in ${M}.</p>` : ''}
+    body: `<div class="cta"><a class="btn go" href="/?region=ANY&exp=beach&d1=${nextDate(m)}">Find beach holidays in ${M} from your airport</a><a class="btn alt" href="/last-minute-flights.html">Last-minute fares</a></div>
+${sec(`Beach weather in ${M}`, beach, 'Closest to about 29°C first.')}${!beach.length ? `<p class="note">No destination we list is typically 24°C or warmer outside its rainy season in ${M}.</p>` : ''}
 ${sec('Mild winter sun (22–23°C)', mild, 'Warm enough for the beach and the pool; the sea can feel cool for children.')}
-${sec('Long-haul sun', far)}
-${sec('City breaks with pleasant weather in Europe', city, 'Typical highs between 12°C and 30°C and outside the rainy season.')}
+${sec('City breaks with pleasant weather', city, 'Typical highs between 12°C and 30°C and outside the rainy season.', 8)}
 ${sec('Snow and winter holidays', snow)}
 ${sec('Theme parks and big days out', parks)}
 <h2>Other months</h2><ul class="links">${MONTHS.map((x, i) => `<li><a href="/when/${msl(i)}.html">${x}</a></li>`).join('')}</ul>`
@@ -178,9 +180,9 @@ ${sec('Theme parks and big days out', parks)}
 }
 write('/when/', page({
   path: '/when/', title: "Where's warm by month: holiday ideas for every month | Holiday Flight Finder",
-  desc: 'Month-by-month holiday ideas: where it is warm enough for the beach, the best city breaks and when to go for snow, with typical temperatures.',
+  desc: 'Month-by-month holiday ideas around the world: where it is warm enough for the beach, the best city breaks and when to go for snow, with typical temperatures.',
   h1: "Where's warm by month", crumbs: [{ name: "Where's warm", path: '/when/' }],
-  body: `<div class="grid">${MONTHS.map((M, m) => { const b = dests.filter(a => beachOk(a, m) && a.cont === 'EU').map(a => a.city).slice(0, 4); return `<div class="card"><h3><a href="/when/${msl(m)}.html">${M}</a></h3><p class="note">${b.length ? 'Beach weather in Europe: ' + esc(b.join(', ')) : 'Winter sun: Canaries (mild) or long-haul'}</p></div>`; }).join('')}</div>`
+  body: `<div class="grid">${MONTHS.map((M, m) => { const b = byRegion(dests.filter(a => beachOk(a, m)).sort((x, y) => ideal(x, m) - ideal(y, m)), 1).map(([n, x]) => `${x[0].city} (${n})`); return `<div class="card"><h3><a href="/when/${msl(m)}.html">${M}</a></h3><p class="note">Beach weather: ${esc(b.join(', '))}</p></div>`; }).join('')}</div>`
 }), '0.8');
 
 // ---------- Cheap flights from <hub> ----------

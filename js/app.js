@@ -2,6 +2,8 @@
 {
 const D = window.FFDATA, K = window.FFCORE;
 const { CLIM, CONT, C, byIso, ALL, byCode, CITY, CURS, CURBY, AIR, ALN, EXPERIENCES } = D;
+// Destination regions offered in the form: every continent, or anywhere in the world.
+const DCN = { ANY: 'Anywhere in the world', ...CONT };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,7 +24,7 @@ const monthName = s => K.DAY.test(s || '') ? new Date(s + 'T00:00').toLocaleDate
 
 // ---------------- State ----------------
 const KEY = 'ff-state-v2';
-const DEF = { pp: '', ppx: [], mode: 'discover', oc: 'DE', oa: 'FRA', near: [], rmode: 'cont', dc: 'EU', xc: 'CY', xa: 'LCA', exp: ['beach'], trip: 'rt', d1: addDays(0), d2: addDays(7), hol: '', datesSet: false, adults: 2, kids: [], cab: 'economy', bud: '', scope: 'flights', cur: '', prio: 'value', bags: 0, maxh: '', nonstop: false, seats: false, sort: 'value' };
+const DEF = { pp: '', ppx: [], mode: 'discover', oc: 'DE', oa: 'FRA', near: [], rmode: 'cont', dc: 'ANY', xc: 'CY', xa: 'LCA', exp: ['beach'], trip: 'rt', d1: addDays(0), d2: addDays(7), hol: '', datesSet: false, adults: 2, kids: [], cab: 'economy', bud: '', scope: 'flights', cur: '', prio: 'value', bags: 0, maxh: '', nonstop: false, seats: false, sort: 'value' };
 let st = { ...DEF };
 const FRESH = (() => { try { return !localStorage.getItem(KEY); } catch (e) { return false; } })();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') st = { ...st, ...s }; } catch (e) {}
@@ -31,11 +33,17 @@ if (!st.datesSet || !K.DAY.test(st.d1) || st.d1 < K.ymd(today())) { st.d1 = addD
 // Deep links from the guide pages, e.g. ?from=FRA&to=LCA&plan=1 or ?region=EU&exp=beach&d1=2027-01-10
 const QP = new URLSearchParams(location.search);
 const DEEP = ['from', 'to', 'region', 'exp', 'd1'].some(k => QP.has(k));
+// A first-time visitor whose location we can't work out chooses their airport: we never assume one.
+// 'locating' while the lookup runs, 'need' if it found nothing, '' once an airport is known.
+// fromOk: the starting airport is known (found, chosen or in the link). States saved before this flag existed count as known.
+if (st.fromOk === undefined) st.fromOk = !FRESH;
+if (QP.has('from')) st.fromOk = true;
+let needFrom = !st.fromOk ? 'locating' : '', regionTouched = false;
 (() => {
   const up = k => (QP.get(k) || '').toUpperCase(), f = up('from'), t = up('to'), r = up('region'), d1 = QP.get('d1') || '', d2 = QP.get('d2') || '';
   if (byCode[f] && f !== 'HHN') { st.oa = f; st.oc = byCode[f].iso; st.near = []; st.cur = CURBY[st.oc] || st.cur; }
   if (byCode[t] && t !== st.oa) { st.mode = 'direct'; st.xa = t; st.xc = byCode[t].iso; }
-  else if (CONT[r]) { st.mode = 'discover'; st.rmode = 'cont'; st.dc = r; }
+  else if (DCN[r]) { st.mode = 'discover'; st.rmode = 'cont'; st.dc = r; }
   else if (byIso[r]) { st.mode = 'discover'; st.rmode = 'country'; st.dc = r; }
   if (QP.has('pp')) { const l = up('pp').split(',').filter(x => /^[A-Z]{2}$/.test(x)); if (l.length) { st.pp = l[0]; st.ppx = l.slice(1, 4); } }
   if (QP.has('exp')) st.exp = QP.get('exp').split(',').filter(x => EXPERIENCES.some(y => y[0] === x && y[2] !== ''));
@@ -73,7 +81,7 @@ const destPool = () => {
   const o = new Set(K.originCodes(st));
   if (st.mode === 'direct') return byCode[st.xa] && !o.has(st.xa) ? [byCode[st.xa]] : [];
   // A continent search leaves out the home country and anything closer than 300 km (not a flying holiday).
-  const home = origin(), list = st.rmode === 'cont' ? ALL.filter(a => a.cont === st.dc && a.iso !== home.iso) : (byIso[st.dc] ? byIso[st.dc].ap : []);
+  const home = origin(), list = st.rmode === 'cont' ? ALL.filter(a => (st.dc === 'ANY' || a.cont === st.dc) && a.iso !== home.iso) : (byIso[st.dc] ? byIso[st.dc].ap : []);
   return list.filter(a => !o.has(a.c) && a.c !== 'HHN' && K.km(home, a) >= 300);
 };
 function feedQ(extra) {
@@ -94,7 +102,7 @@ async function loadDiscovery(force) {
     let j;
     if (p === 'demo') j = { ...FX.discover(st.cur), checkedAt: new Date().toISOString(), approx: false };
     else if (p === 'feed') {
-      const r = await fetch(PRICE_API + '/discover?' + feedQ({ dests: [...new Set(destPool().map(a => a.c))].join(',') }), { signal: ac.signal });
+      const r = await fetch(PRICE_API + '/discover?' + feedQ({ dests: (l => l.length <= 150 ? l.join(',') : '')([...new Set(destPool().map(a => a.c))]) }), { signal: ac.signal });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw Object.assign(new Error(body.error || 'http_' + r.status), { code: body.error });
       j = body;
@@ -177,7 +185,7 @@ function fillOA() {
   $('near').innerHTML = near.map(a => `<label class="chk"><input type="checkbox" value="${a.c}" ${st.near.includes(a.c) ? 'checked' : ''}> ${esc(a.city)} (${a.c}) · ${a.km} km from ${esc(origin().city)}${a.c === 'HHN' ? ': a separate airport about 2 hours by road from Frankfurt' : ''}</label>`).join('');
 }
 function fillDC() {
-  if (st.rmode === 'cont') { $('dcL').firstChild.textContent = 'Continent'; $('dc').innerHTML = Object.entries(CONT).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); if (!CONT[st.dc]) st.dc = 'EU'; }
+  if (st.rmode === 'cont') { $('dcL').firstChild.textContent = 'Continent'; $('dc').innerHTML = Object.entries(DCN).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); if (!DCN[st.dc]) st.dc = 'ANY'; }
   else { $('dcL').firstChild.textContent = 'Country'; $('dc').innerHTML = C.map(c => `<option value="${c.iso}">${esc(c.name)}</option>`).join(''); if (!byIso[st.dc]) st.dc = 'ES'; }
   $('dc').value = st.dc;
 }
@@ -252,7 +260,7 @@ function renderPass() {
   const hn = holName(); $('rHol').hidden = !hn; $('rHol').textContent = hn ? hn + ' holidays' : '';
   $('rFrom').textContent = K.originCodes(st).join('/'); $('rFromN').textContent = `${o.city}, ${o.country}`;
   if (st.mode === 'direct' && byCode[st.xa]) { const a = byCode[st.xa]; $('rTo').textContent = a.c; $('rToN').textContent = `${a.city}, ${a.country}`; }
-  else { $('rTo').textContent = st.rmode === 'cont' ? st.dc : st.dc; $('rToN').textContent = 'Somewhere in ' + (st.rmode === 'cont' ? CONT[st.dc] : byIso[st.dc]?.name); }
+  else { $('rTo').textContent = st.dc === 'ANY' ? '🌍' : st.dc; $('rToN').textContent = st.dc === 'ANY' ? 'Anywhere in the world' : 'Somewhere in ' + (st.rmode === 'cont' ? CONT[st.dc] : byIso[st.dc]?.name); }
   const [a, ay] = longDate(st.d1); $('rD1').textContent = a; $('rD1y').textContent = ay;
   $('rNw').style.visibility = $('rRet').style.visibility = rt() ? 'visible' : 'hidden';
   if (rt()) { const [b, by] = longDate(st.d2); $('rD2').textContent = b; $('rD2y').textContent = by; $('rNights').textContent = K.nightsBetween(st.d1, st.d2); }
@@ -353,8 +361,8 @@ function renderDState() {
 }
 
 function renderShortlist(list) {
-  const o = origin(), region = st.mode === 'direct' ? (byCode[st.xa]?.city || '') : st.rmode === 'cont' ? CONT[st.dc] : byIso[st.dc]?.name;
-  $('resH').textContent = st.mode === 'direct' ? `${o.city} to ${region}` : `Your shortlist: ${o.city} to ${region}`;
+  const o = origin(), region = st.mode === 'direct' ? (byCode[st.xa]?.city || '') : st.rmode === 'cont' ? (st.dc === 'ANY' ? 'the world' : CONT[st.dc]) : byIso[st.dc]?.name;
+  $('resH').textContent = needFrom ? 'Your shortlist' : st.mode === 'direct' ? `${o.city} to ${region}` : `Your shortlist: ${o.city} to ${region}`;
   $('resSub').textContent = `${K.partyText(party)} · ${fmtD(st.d1)}${rt() ? ' – ' + fmtD(st.d2) : ', one way'}${st.mode === 'discover' && st.exp.length ? ' · ' + st.exp.map(e => (EXPERIENCES.find(x => x[0] === e) || [])[1]).filter(Boolean).join(', ') : ''}${budgetMinor() ? ' · budget ' + m(budgetMinor()) + (st.scope === 'holiday' ? ' for the whole holiday' : ' for return flights') : ''}.`;
   if (!list.length) { $('short').innerHTML = '<div class="empty">No destinations in this area from your airport. Try another region.</div>'; return; }
   const picks = K.pickShortlist(list, prefs());
@@ -663,9 +671,9 @@ function renderResults() {
   $('footNote').textContent = 'Flight times marked “estimate” are worked out from distance for a nonstop flight; they are not schedules. ' + (provider() === 'feed' ? 'Indicative fares are cached prices for one adult from Aviasales searches and can change at any time.' : 'No prices are stored in this page: each search link opens a live search on that site.');
 }
 function render() {
-  syncForm(); save(); renderPass(); renderFromNote(); renderSites(); renderAir(); calc();
+  syncForm(); if (!needFrom) save(); applyNeedFrom(); renderPass(); renderFromNote(); renderSites(); renderAir(); calc();
   renderResults();
-  clearTimeout(discTimer); discTimer = setTimeout(() => loadDiscovery(), 400);
+  clearTimeout(discTimer); if (!needFrom) discTimer = setTimeout(() => loadDiscovery(), 400);
   if (st.mode === 'direct' && st.xa && byCode[st.xa] && offerProvider() !== 'none' && offDest !== st.xa) { offDest = st.xa; $('offerS').hidden = false; }
   if (offDest) { if (!destPool().some(a => a.c === offDest) && st.mode === 'discover') { offDest = ''; $('offerS').hidden = true; } else { renderOffers(); queueOffers(); } }
   if (planDest && typeof renderPlan === 'function') renderPlan();
@@ -788,7 +796,7 @@ async function loadPassports() {
   ppOpts = '<option value="">Choose…</option>' + passports.map(c => [c, regionName(c)]).sort((x, y) => x[1].localeCompare(y[1])).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('');
   for (const el of document.querySelectorAll('select.ppsel')) el.dataset.filled = '';
   if (st.pp && ppAuto && !passports.includes(st.pp)) st.pp = '';
-  if (!st.pp && passports.includes(st.oc) && FRESH) { st.pp = st.oc; ppAuto = true; }
+  if (!st.pp && passports.includes(st.oc) && FRESH && !needFrom) { st.pp = st.oc; ppAuto = true; }
   st.ppx = (st.ppx || []).filter(p => !p || passports.includes(p));
   renderNat(); save(); loadVisa();
 }
@@ -840,6 +848,15 @@ document.addEventListener('click', e => {
 // First visit: start from the airport nearest the visitor (approximate location from the price helper,
 // or the browser's language region). Nothing is stored except the chosen airport in this browser.
 let originTouched = false;
+function applyNeedFrom() {
+  document.body.classList.toggle('needfrom', !!needFrom);
+  const oc = $('oc'); let ph = oc.querySelector('option[value=""]');
+  if (needFrom) { if (!ph) { ph = new Option(needFrom === 'locating' ? 'Finding your nearest airport…' : 'Choose your country…', ''); oc.prepend(ph); } ph.textContent = needFrom === 'locating' ? 'Finding your nearest airport…' : 'Choose your country…'; oc.value = ''; $('oa').innerHTML = '<option value="">Choose a country first</option>'; $('oa').disabled = true; $('nearW').hidden = true; }
+  else { if (ph) ph.remove(); $('oa').disabled = false; }
+  const msg = needFrom === 'locating' ? 'Finding your nearest airport…' : 'Where are you flying from? Choose your country and airport to see destinations and fares from there.';
+  for (const id of ['needFrom', 'resNeed']) { const el = $(id); if (el) { el.hidden = !needFrom; el.textContent = msg; } }
+  if (needFrom) { $('rFrom').textContent = '?'; $('rFromN').textContent = needFrom === 'locating' ? 'Finding your airport…' : 'Choose your airport'; }
+}
 function nearestAirport(w) {
   const pts = ALL.filter(a => a.c !== 'HHN'), inC = pts.filter(a => a.iso === w.country);
   if (w.lat != null && w.lon != null) {
@@ -856,11 +873,14 @@ async function locate() {
     try { const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 2500); const r = await fetch(PRICE_API + '/where', { signal: ac.signal }); clearTimeout(t); if (r.ok) w = await r.json(); } catch (e) {}
   }
   if (!w || !w.country) { const reg = (navigator.languages || [navigator.language || '']).map(l => (l.split('-')[1] || '').toUpperCase()).find(r => /^[A-Z]{2}$/.test(r)); if (reg) { w = { country: reg }; by = 'language'; } }
-  if (!w || originTouched) return;
+  if (!w || originTouched) { if (!originTouched) { needFrom = 'need'; render(); } return; }
   const a = nearestAirport(w);
+  if (!a && !originTouched) { needFrom = 'need'; render(); return; }
   if (a && !originTouched) {
     st.oc = a.iso; st.oa = a.c; st.near = []; st.cur = CURBY[a.iso] || st.cur;
-    st.autoFrom = { c: a.c, city: w.city || '', by };
+    st.autoFrom = { c: a.c, city: w.city || '', by }; needFrom = ''; st.fromOk = true;
+    // Suggest places in the visitor's own part of the world first (they can pick "Anywhere" or another region).
+    if (FRESH && !regionTouched && !DEEP && st.mode === 'discover' && st.rmode === 'cont') st.dc = a.cont;
     fillOA(); fillXA();
   }
   if ((!st.pp || ppAuto) && (!passports.length || passports.includes(w.country))) { st.pp = w.country; ppAuto = true; if (passports.length) fillNat(); loadVisa(); }
@@ -1037,12 +1057,13 @@ $('prog').onclick = e => { const b = e.target.closest('button[data-go]'); if (b)
 $('wBack').onclick = () => showStep(step - 1, true);
 $('wNext').onclick = () => { if (step < NSTEP) showStep(step + 1, true); else { render(); loadDiscovery(); if (st.mode === 'direct' && st.xa) openOffers(st.xa); else scrollTo($('results')); } };
 for (const b of document.querySelectorAll('[data-edit]')) b.onclick = () => { showStep(+b.dataset.edit, true); scrollTo($('f')); };
-$('oc').onchange = e => { originTouched = true; st.autoFrom = null; st.oc = e.target.value; st.cur = CURBY[st.oc] || 'EUR'; st.curSet = false; fillOA(); fillXA(); render(); };
-$('oa').onchange = e => { originTouched = true; st.autoFrom = null; st.oa = e.target.value; st.near = []; fillOA(); fillXA(); render(); };
+$('oc').onchange = e => { if (!e.target.value) return; needFrom = ''; st.fromOk = true; originTouched = true; st.autoFrom = null; st.oc = e.target.value; st.cur = CURBY[st.oc] || 'EUR'; st.curSet = false; fillOA(); fillXA(); render(); };
+$('oa').onchange = e => { needFrom = ''; st.fromOk = true; originTouched = true; st.autoFrom = null; st.oa = e.target.value; st.near = []; fillOA(); fillXA(); render(); };
 $('near').onchange = () => { st.near = [...$('near').querySelectorAll('input:checked')].map(i => i.value); render(); };
-$('mCont').onclick = () => { if (st.rmode === 'cont') return; st.rmode = 'cont'; st.dc = byIso[st.dc]?.cont || 'EU'; fillDC(); render(); };
-$('mCountry').onclick = () => { if (st.rmode === 'country') return; st.rmode = 'country'; st.dc = C.find(c => c.cont === st.dc && c.iso !== st.oc)?.iso || 'ES'; fillDC(); render(); };
-$('dc').onchange = e => { st.dc = e.target.value; render(); };
+$('mCont').onclick = () => { if (st.rmode === 'cont') return; st.rmode = 'cont'; st.dc = byIso[st.dc]?.cont || 'ANY'; fillDC(); render(); };
+$('mCountry').onclick = () => { if (st.rmode === 'country') return; st.rmode = 'country'; st.dc = C.find(c => c.cont === (st.dc === 'ANY' ? origin().cont : st.dc) && c.iso !== st.oc)?.iso || 'ES'; fillDC(); render(); };
+$('goFrom').onclick = e => { e.preventDefault(); if (window.goView) window.goView('search'); showStep(1, true); setTimeout(() => $('oc').focus(), 50); };
+$('dc').onchange = e => { regionTouched = true; st.dc = e.target.value; render(); };
 $('xc').onchange = e => { st.xc = e.target.value; st.xa = ''; fillXA(); render(); };
 $('xa').onchange = e => { st.xa = e.target.value; render(); };
 $('exp').onclick = e => { const b = e.target.closest('button[data-e]'); if (!b) return; const k = b.dataset.e;
@@ -1095,7 +1116,7 @@ if (demoAllowed()) {
   s.onerror = start; document.head.appendChild(s);
 } else start();
 loadPassports(); loadWorld(); fromHash();
-if (FRESH && !QP.has('from')) locate(); else if (QP.has('from')) originTouched = true;
+if (!st.fromOk) locate(); else if (QP.has('from')) originTouched = true;
 if (DEEP) setTimeout(() => {
   if (st.mode === 'direct' && byCode[st.xa]) { if (QP.get('plan') === '1') openPlan(st.xa); else openOffers(st.xa); }
   else scrollTo($('results'));

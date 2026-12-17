@@ -490,8 +490,9 @@ const BUS = [
 ];
 const busFor = a => BUS.filter(b => b[3].includes(a.iso) || b[3].includes(a.cont)).map(([n, u, note]) => [n, u, note]);
 // Islands and places with no mainline passenger trains near the airport.
-const NO_RAIL_AP = new Set(['LPA', 'TFS', 'ACE', 'FUE', 'IBZ', 'HER', 'RHO', 'CFU', 'KGS', 'JTR', 'FNC', 'DPS', 'HKT', 'MLE', 'ZNZ', 'SID', 'NAN', 'MRU', 'PUJ', 'MBJ', 'BGI', 'OLB', 'CUN', 'HRG', 'SSH']);
-const NO_RAIL_ISO = new Set(['CY', 'MT', 'IS', 'MV', 'FJ', 'BB', 'JM', 'DO', 'OM', 'NP']);
+const NO_RAIL_AP = new Set(['LPA', 'TFS', 'ACE', 'FUE', 'IBZ', 'HER', 'RHO', 'CFU', 'KGS', 'JTR', 'FNC', 'DPS', 'HKT', 'MLE', 'ZNZ', 'SID', 'NAN', 'MRU', 'PUJ', 'MBJ', 'BGI', 'OLB', 'CUN', 'HRG', 'SSH',
+  'HNL', 'OGG', 'SJU', 'NAS', 'UVF', 'SEZ', 'BVC', 'MPH', 'CEB', 'PQC', 'LGK', 'KBV', 'USM', 'OKA', 'CJU', 'LOP', 'IXZ', 'GPS', 'ADZ', 'PPT', 'ZQN', 'HBA', 'RKT', 'SLL', 'AQJ', 'PDP', 'FLN', 'SSA', 'REC', 'FOR', 'IGU', 'CTG', 'MDE', 'RMF', 'SJD', 'PVR', 'LIR']);
+const NO_RAIL_ISO = new Set(['CY', 'MT', 'IS', 'MV', 'FJ', 'BB', 'JM', 'DO', 'OM', 'NP', 'BS', 'LC', 'SC', 'GM', 'PF', 'RW', 'JO']);
 // Ride-hailing apps widely used, by country (check the app covers the city).
 const RIDE = { grab: ['SG', 'MY', 'TH', 'VN', 'ID', 'PH', 'KH'], careem: ['AE', 'SA', 'QA', 'OM', 'JO', 'PK'], bolt: ['GB', 'IE', 'PT', 'ES', 'PL', 'CZ', 'HU', 'HR', 'MT', 'CY', 'GR', 'NL', 'BE', 'AT', 'DE', 'SE', 'NO', 'FI', 'DK', 'ZA', 'KE', 'NG', 'GH'],
   uber: ['US', 'CA', 'MX', 'BR', 'CL', 'CO', 'PE', 'AR', 'GB', 'IE', 'FR', 'ES', 'PT', 'IT', 'NL', 'BE', 'DE', 'AT', 'CH', 'PL', 'CZ', 'HR', 'GR', 'TR', 'AE', 'SA', 'QA', 'EG', 'ZA', 'KE', 'NG', 'IN', 'LK', 'BD', 'AU', 'NZ', 'JP', 'HK', 'TW', 'SE', 'NO', 'FI', 'DK'],

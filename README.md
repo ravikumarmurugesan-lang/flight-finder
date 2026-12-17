@@ -112,3 +112,10 @@ Live, bookable family prices (Aviasales Search API, Skyscanner Travel API) need 
 All affiliate settings live in [`affiliates.js`](affiliates.js). Paste your ID into the matching line (e.g. `aid` for Booking.com) or a tracking template as `wrap` with `{url}`. When an ID is filled in, those links are marked `rel="sponsored"`.
 
 Legal pages: [privacy.html](privacy.html) and [affiliate-disclosure.html](affiliate-disclosure.html).
+
+## Worldwide coverage
+
+- 233 destinations in 88 countries (Europe, the Middle East, Asia, Africa, the Americas, Australia and the Pacific), each with typical monthly highs and rainy months in `js/data.js`. Visa data is rebuilt for every listed country with `tools/build-visa.mjs`.
+- The destination region defaults to the visitor's own part of the world, and "Anywhere in the world" searches every listed destination.
+- The site never assumes a starting airport: if the visitor's location can't be worked out, it asks them to choose one (and saves nothing until they do).
+- The "Where's warm" month pages group ideas by region instead of measuring from one European airport.
