@@ -15,13 +15,13 @@
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/"},{"@type":"WebApplication","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/","applicationCategory":"TravelApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Family holiday flight finder: destinations matched to your trip type and the month's typical weather, indicative fares, booking-site comparison and a day-by-day plan."}]}</script>
 <meta name="claude:search" content="Family holiday flight finder: choose a departure airport, a region or exact destination, dates, travellers with children's ages, a budget and trip type. It shortlists destinations (best family fit, lowest checked fare, shortest journey), shows popular and cheapest destinations when a fare feed is connected, labels indicative prices honestly, compares seller offers for one itinerary, and links to booking sites with the trip filled in.">
-<script src="affiliates.js?v=202612170940"></script>
-<script src="js/data.js?v=202612170940"></script>
-<script src="js/core.js?v=202612170940"></script>
+<script src="affiliates.js?v=202612170944"></script>
+<script src="js/data.js?v=202612170944"></script>
+<script src="js/core.js?v=202612170944"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=202612170940">
-<link rel="stylesheet" href="css/shortlist.css?v=202612170940">
+<link rel="stylesheet" href="css/app.css?v=202612170944">
+<link rel="stylesheet" href="css/shortlist.css?v=202612170944">
 </head>
 <body>
 <div class="demo-banner" id="demoBanner" hidden role="status"></div>
@@ -34,7 +34,7 @@
    <label class="tsel" title="Language"><span class="tico" aria-hidden="true">🌐</span><select id="lang" aria-label="Language"></select></label>
   </div>
  </div>
- <div class="wrap">
+ <div class="wrap hero" data-view="search">
   <h1>Find a holiday that fits your <span class="hi">family</span> and your <span class="hi">budget</span></h1>
   <p id="lede">Discover destinations and open flight searches with your trip details.</p>
   <div class="grid">
@@ -166,14 +166,23 @@
     <p class="tms" id="tminiSub"></p>
     <div class="tmap"><img src="img/world.svg" alt="" aria-hidden="true" width="1000" height="389"><svg id="tmsvg" viewBox="0 0 1000 389" aria-hidden="true"></svg></div>
     <ol id="tmlist" class="tmlist"></ol>
-    <a class="tmore" href="#worldS">See the world map and all 10 ↓</a>
+    <a class="tmore" href="#explore">See the world map and all 10 ↓</a>
    </aside>
    </div>
   </div>
  </div>
 </header>
+<nav class="views" id="views" aria-label="Sections of the site">
+ <div class="wrap vbar">
+  <a href="#search" data-v="search"><span aria-hidden="true">🔎</span><b>Search</b></a>
+  <a href="#results" data-v="results"><span aria-hidden="true">🏆</span><b>Results</b></a>
+  <a href="#trip" data-v="trip"><span aria-hidden="true">🧳</span><b id="vTripL">Trip</b></a>
+  <a href="#explore" data-v="explore"><span aria-hidden="true">🌍</span><b>Explore</b></a>
+ </div>
+</nav>
 <main class="wrap">
- <section id="results" style="margin-top:0">
+ <div id="tripEmpty" class="empty tripempty" data-view="trip" hidden><h2>No trip open yet</h2><p>Pick a destination from your results, Trending or Warm right now, and its flights, visa rules, places to stay and a day plan appear here.</p><a class="btn go" href="#results">See your results</a></div>
+ <section id="results" style="margin-top:0" data-view="results">
   <h2><span class="ico" aria-hidden="true" style="--ib:var(--t-sun)">🏆</span><span id="resH">Your shortlist</span></h2>
   <p class="sub" id="resSub"></p>
   <p class="curpick"><label>Prices in <select id="cur2" aria-label="Currency for prices"></select></label> <label>Visa check for <select id="ppR" class="ppsel" data-i="0" aria-label="Nationality for the visa check"><option value="">Choose nationality…</option></select></label> <span id="ppRx"></span></p>
@@ -181,19 +190,19 @@
   <div id="short" class="short" aria-live="polite"></div>
  </section>
 
- <section id="trendS">
+ <section id="trendS" data-view="results">
   <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-pink)">📈</span><span id="trendH">Popular this month</span></h2>
   <p class="sub" id="trendSub"></p>
   <div id="trend" class="trend"></div>
  </section>
 
- <section id="warmS" class="warm reveal" hidden aria-labelledby="warmH">
+ <section id="warmS" class="warm reveal" data-view="search" hidden aria-labelledby="warmH">
   <h2 id="warmH"><span class="ico" aria-hidden="true" style="--ib:var(--t-sun)">☀️</span><span id="warmT">Warm right now</span></h2>
   <p class="sub" id="warmSub"></p>
   <div class="wstrip" id="warm" role="list"></div>
  </section>
 
- <section id="worldS" class="world reveal" hidden aria-labelledby="worldH">
+ <section id="worldS" class="world reveal" data-view="explore" hidden aria-labelledby="worldH">
   <div class="whead">
    <h2 id="worldH"><span class="ico" aria-hidden="true" style="--ib:var(--t-teal)">🌍</span>Trending around the world</h2>
    <p class="sub" id="worldSub"></p>
@@ -205,7 +214,7 @@
   <p class="wnote" id="wNote"></p>
  </section>
 
- <section id="destS">
+ <section id="destS" data-view="results">
   <div class="dhead">
    <div><h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-teal)">📍</span><span id="destH">Destinations</span></h2>
    <p class="sub" id="destSub"></p></div>
@@ -217,28 +226,30 @@
   <div id="cmpOut"></div>
  </section>
 
- <section id="offerS" hidden>
+ <section id="offerS" hidden data-view="trip">
   <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-violet)">🧾</span><span id="offH">Flight offers</span></h2>
   <p class="sub" id="offSub"></p>
-  <div id="entry" class="entry" aria-live="polite"></div>
-  <p class="offplan"><button type="button" class="btn swap" id="offPlan" data-plan="">Plan the days</button></p>
-  <div id="offers"></div>
-  <div id="lcc" class="lcc"></div>
-  <div id="around" class="around"></div>
+  <div class="ttabs" role="tablist" aria-label="Trip details">
+   <button type="button" role="tab" data-t="flights">✈️ Flights</button><button type="button" role="tab" data-t="visa">🛂 Visa &amp; entry</button><button type="button" role="tab" data-t="stay">🏨 Stay &amp; transport</button><button type="button" role="tab" data-t="plan">🗓️ Day plan</button>
+  </div>
+  <div id="entry" class="entry" aria-live="polite" data-tab="visa"></div>
+  <p class="offplan" data-tab="flights"><button type="button" class="btn swap" id="offPlan" data-plan="">Plan the days</button></p>
+  <div id="offers" data-tab="flights"></div>
+  <div id="lcc" class="lcc" data-tab="flights"></div>
+  <div id="around" class="around" data-tab="stay"></div>
  </section>
 
- <section id="planS" hidden aria-live="polite">
+ <section id="planS" hidden aria-live="polite" data-view="trip" data-tab="plan">
   <h2 style="font-size:28px"><span class="ico" aria-hidden="true" style="--ib:var(--t-green)">🗓️</span><span id="planH">Your plan</span></h2>
   <p class="sub" id="planSub"></p>
   <p class="plan-ctl"><label>Plan for <select id="planLen"><option value="trip">Your trip dates</option><option value="2">2 full days</option><option value="3">3 full days</option><option value="5">5 full days</option><option value="7">7 full days</option></select></label> <span id="planSrc" class="hint" role="status"></span></p>
   <ul class="plan-notes" id="planNotes"></ul>
   <ol class="plan" id="plan"></ol>
   <p class="plan-acts"><button type="button" class="btn swap" id="planPrint">Print or save as PDF</button> <button type="button" class="btn swap" id="planCopy">Copy plan</button> <span id="planMsg" class="hint" role="status"></span></p>
-  <div id="around2" class="around"></div>
   <p class="hint">A suggested plan from our notes on well-known places, matched to your travellers and the month's usual weather. Opening times, prices and seasonal closures change: check each place before you go.</p>
  </section>
 
- <section>
+ <section data-view="trip" data-tab="flights" id="moreS">
   <details class="moreopts" id="moreOpts">
    <summary><span class="ico" aria-hidden="true" style="--ib:var(--t-blue)">🔎</span>More search options: booking sites, airlines and a cost calculator</summary>
    <h3 class="grp" id="cmpH">Compare on travel sites</h3>
@@ -268,7 +279,7 @@
   </details>
  </section>
 
- <div class="tips">
+ <div class="tips" data-view="explore">
   <div><b>School holidays</b>Book Christmas and summer trips 2–4 months ahead. Flying on a weekday at the start of the break is often cheaper than the first Saturday.</div>
   <div><b>Be flexible by a few days</b>Use the calendar view on Google Flights or Skyscanner: shifting by 2–3 days often saves the most.</div>
   <div><b>Count the extras</b>Bags and seats can turn a cheap fare into an expensive one for a family. Compare the total for everyone.</div>
@@ -277,7 +288,7 @@
  </div>
  <p class="note" id="affNote" hidden>Some links on this page are affiliate links: if you book through them, this site may earn a small commission at no extra cost to you. It never changes the order of results. <a href="affiliate-disclosure.html">How this works</a>.</p>
  <p class="note" id="footNote"></p>
- <section class="explore" aria-labelledby="exH">
+ <section class="explore" aria-labelledby="exH" data-view="explore">
   <h2 id="exH" style="font-size:26px">Explore</h2>
   <nav class="exlinks"><a href="/last-minute-flights.html">Last-minute flights</a><a href="/when/">Where's warm by month</a><a href="/destinations/">Destinations A–Z</a><a href="/best-flight-fares.html">How to find the best fare</a><a href="/cheap-flights-from/frankfurt.html">Cheap flights from Frankfurt</a><a href="/cheap-flights-from/munich.html">from Munich</a><a href="/cheap-flights-from/berlin.html">from Berlin</a><a href="/cheap-flights-from/london-heathrow.html">from London</a><a href="/when/december.html">Where's warm in December</a><a href="/when/january.html">in January</a><a href="/destinations/tenerife-south.html">Tenerife</a><a href="/destinations/gran-canaria.html">Gran Canaria</a><a href="/destinations/dubai.html">Dubai</a></nav>
  </section>
@@ -294,6 +305,6 @@
   <div class="dlg-btns"><button value="cancel" class="btn swap">Go back</button><button value="ok" class="btn go" id="rfOk">Continue</button></div>
  </form>
 </dialog>
-<script src="js/app.js?v=202612170940"></script>
+<script src="js/app.js?v=202612170944"></script>
 </body>
 </html>

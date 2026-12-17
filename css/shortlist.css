@@ -255,3 +255,32 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
 #curTop{width:86px}#lang{width:118px}
 .topbar{flex-wrap:nowrap}
 @media (max-width:560px){#curTop{width:72px}#lang{width:92px}.tsel{padding-left:8px}.tctl{gap:6px}.brand img{width:32px;height:32px}}
+
+/* Views and tab bars */
+.v-off,.t-off{display:none!important}
+body:not([data-view=search]) header{padding:18px 0 34px}
+body:not([data-view=search]) .topbar{margin-bottom:0}
+.views{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);box-shadow:0 6px 20px #0d1b2a14}
+.vbar{display:flex;gap:6px;padding-top:8px;padding-bottom:8px}
+.views a{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:600;transition:background .2s,color .2s}
+.views a:hover{background:var(--bg)}
+.views a[aria-current=page]{background:linear-gradient(135deg,var(--c-violet,#6b3df5),var(--c-blue,#1557d6));color:#fff}
+.views a b{font-weight:700;max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{min-height:60vh}
+.tripempty{text-align:center;padding:48px 20px;margin-top:24px}.tripempty h2{margin:0 0 6px}.tripempty p{max-width:52ch;margin:0 auto 16px;color:var(--mut)}
+.ttabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 16px;border-bottom:2px solid var(--line)}
+.ttabs button{all:unset;cursor:pointer;padding:10px 14px;font-weight:700;border-radius:10px 10px 0 0;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px}
+.ttabs button:hover{color:var(--ink);background:var(--bg)}
+.ttabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.ttabs button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+body[data-view=trip] #planS{margin-top:0}
+@media (max-width:760px){
+ .views{position:fixed;top:auto;bottom:0;left:0;right:0;border-bottom:0;border-top:1px solid var(--line);box-shadow:0 -6px 20px #0d1b2a1f;padding-bottom:env(safe-area-inset-bottom)}
+ .vbar{justify-content:space-around;gap:0;padding:4px 4px}
+ .views a{flex-direction:column;gap:0;padding:6px 6px;font-size:12px;border-radius:12px;flex:1;text-align:center}
+ .views a span{font-size:20px}.views a b{max-width:11ch;font-size:12px}
+ body{padding-bottom:72px}
+ .cc{bottom:84px}
+ .ttabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.ttabs button{white-space:nowrap;padding:9px 10px;font-size:14px}
+}
+@media print{.views,.ttabs{display:none}}

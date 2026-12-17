@@ -5,7 +5,14 @@ const { CLIM, CONT, C, byIso, ALL, byCode, CITY, CURS, CURBY, AIR, ALN, EXPERIEN
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const scrollTo = el => el && el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+// Scrolling to something first switches to the view (and trip tab) that holds it.
+const scrollTo = el => {
+  if (!el) return;
+  const v = el.closest('[data-view]'), t = el.closest('[data-tab]');
+  if (v && window.goView) window.goView(v.dataset.view, t ? t.dataset.tab : (el.id === 'offerS' ? 'flights' : null));
+  if (v && v.dataset.view !== 'search' && (el.id === 'offerS' || el.id === 'results' || el.id === 'planS')) { window.scrollTo({ top: 0, behavior: 'auto' }); return; }
+  el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+};
 const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const addDays = n => { const d = today(); d.setDate(d.getDate() + n); return K.ymd(d); };
 const cityOf = c => CITY[c] || c;
@@ -694,6 +701,8 @@ const loadPlaces = () => placesP || (placesP = new Promise(res => {
 }));
 const mapUrl = (name, a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name}, ${a.city}, ${a.country}`);
 async function openPlan(code) {
+  // The day plan is a tab of the trip: open that destination's trip too.
+  if (offDest !== code && byCode[code]) { offDest = code; $('offerS').hidden = false; renderSites(); loadOffers(); }
   planDest = code; $('planS').hidden = false; $('plan').innerHTML = '<li class="skel"></li>';
   const g = loadGoogle(code);
   await loadPlaces(); renderPlan(); scrollTo($('planS'));
@@ -709,7 +718,6 @@ function planData() {
 function renderPlan() {
   const d = planData(); if (!d) { $('planS').hidden = true; return; }
   const { a, r, g } = d, nights = rt() ? K.nightsBetween(st.d1, st.d2) : 0;
-  renderAround($('around2'), a);
   $('planH').textContent = planLen !== 'trip' ? `${planLen}-day plan for ${a.city}` : `${rt() ? nights + '-night' : 'First days'} plan for ${a.city}`;
   $('planLen').value = planLen;
   const usedG = r.days.some(day => day.items.some(i => i.src === 'google'));
@@ -987,6 +995,35 @@ const curLang = () => (location.hostname === TR_HOST && new URLSearchParams(loca
   };
 })();
 
+// ---------------- Views: Search, Results, Trip (with tabs) and Explore ----------------
+const VIEWS = ['search', 'results', 'trip', 'explore'], TABS = ['flights', 'visa', 'stay', 'plan'];
+let view = 'search', tripTab = 'flights';
+function applyView() {
+  document.body.dataset.view = view;
+  for (const el of document.querySelectorAll('[data-view]')) el.classList.toggle('v-off', el.dataset.view !== view);
+  for (const el of document.querySelectorAll('#offerS [data-tab], #planS[data-tab], #moreS[data-tab]')) el.classList.toggle('t-off', el.dataset.tab !== tripTab);
+  for (const a of document.querySelectorAll('#views a[data-v]')) { if (a.dataset.v === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  for (const b of document.querySelectorAll('.ttabs [data-t]')) { const on = b.dataset.t === tripTab; b.setAttribute('aria-selected', on); b.classList.toggle('on', on); }
+  const open = !!offDest && !$('offerS').hidden;
+  $('tripEmpty').hidden = open;
+  $('vTripL').textContent = offDest && byCode[offDest] ? placeName(byCode[offDest]) : 'Trip';
+  if (tripTab === 'plan' && offDest && planDest !== offDest && view === 'trip') openPlan(offDest);
+}
+window.goView = (v, t, fromHash) => {
+  if (!VIEWS.includes(v)) v = 'search';
+  if (t && TABS.includes(t)) tripTab = t;
+  const changed = v !== view; view = v; applyView();
+  const h = '#' + v + (v === 'trip' && tripTab !== 'flights' ? '/' + tripTab : '');
+  if (!fromHash && location.hash !== h) history.pushState(null, '', location.pathname + location.search + h);
+  if (changed && fromHash) window.scrollTo({ top: 0, behavior: 'auto' });
+};
+function fromHash() { const [v, t] = location.hash.replace(/^#/, '').split('/'); if (VIEWS.includes(v)) window.goView(v, t, true); else if (!location.hash) window.goView('search', null, true); }
+window.addEventListener('hashchange', fromHash); window.addEventListener('popstate', fromHash);
+document.addEventListener('click', e => {
+  const b = e.target.closest('.ttabs [data-t]'); if (!b) return;
+  window.goView('trip', b.dataset.t); $('offerS').scrollIntoView({ behavior: 'auto', block: 'start' });
+});
+
 // ---------------- Events ----------------
 for (const b of document.querySelectorAll('.entry-btn')) b.onclick = () => { st.mode = b.dataset.mode; if (st.mode === 'direct') st.exp = st.exp; render(); showStep(1, true); };
 $('prog').onclick = e => { const b = e.target.closest('button[data-go]'); if (b) showStep(+b.dataset.go, true); };
@@ -1050,7 +1087,7 @@ if (demoAllowed()) {
   s.onload = () => { FX = window.FFFIX; $('demoBanner').hidden = false; $('demoBanner').textContent = 'DEMO MODE: ' + FX.label + ' Remove ?demo=1 to leave.'; if (st.cur !== 'EUR') st.cur = 'EUR'; if (FX.dates[0] >= K.ymd(today())) { st.d1 = FX.dates[0]; st.d2 = FX.dates[1]; st.trip = 'rt'; st.hol = ''; } start(); };
   s.onerror = start; document.head.appendChild(s);
 } else start();
-loadPassports(); loadWorld();
+loadPassports(); loadWorld(); fromHash();
 if (FRESH && !QP.has('from')) locate(); else if (QP.has('from')) originTouched = true;
 if (DEEP) setTimeout(() => {
   if (st.mode === 'direct' && byCode[st.xa]) { if (QP.get('plan') === '1') openPlan(st.xa); else openOffers(st.xa); }
