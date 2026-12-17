@@ -472,10 +472,23 @@ const RAIL = { ES: ['Renfe', 'https://www.renfe.com/es/en'], IT: ['Trenitalia', 
   AT: ['ÖBB', 'https://www.oebb.at/en/'], CH: ['SBB', 'https://www.sbb.ch/en'], PT: ['CP', 'https://www.cp.pt/passageiros/en'], GR: ['Hellenic Train', 'https://www.hellenictrain.gr/en'],
   CZ: ['České dráhy', 'https://www.cd.cz/en/'], PL: ['PKP Intercity', 'https://www.intercity.pl/en/'], HU: ['MÁV', 'https://www.mavcsoport.hu/en'], DK: ['DSB', 'https://www.dsb.dk/en/'],
   SE: ['SJ', 'https://www.sj.se/en'], NO: ['Vy', 'https://www.vy.no/en'], FI: ['VR', 'https://www.vr.fi/en'], IE: ['Irish Rail', 'https://www.irishrail.ie/en-ie/'],
-  HR: ['HŽPP', 'https://www.hzpp.hr/en'], TR: ['TCDD Taşımacılık', 'https://ebilet.tcddtasimacilik.gov.tr/'], IN: ['IRCTC', 'https://www.irctc.co.in/'],
+  HR: ['HŽPP', 'https://www.hzpp.hr/en'], TR: ['TCDD Taşımacılık', 'https://ebilet.tcddtasimacilik.gov.tr/'], IN: ['Indian Railways', 'https://www.irctc.co.in/', 'IRCTC'],
   TH: ['State Railway of Thailand', 'https://www.railway.co.th/'], VN: ['Vietnam Railways', 'https://dsvn.vn/'], KR: ['Korail', 'https://www.letskorail.com/'],
   US: ['Amtrak', 'https://www.amtrak.com/'], CA: ['VIA Rail', 'https://www.viarail.ca/en'], MA: ['ONCF', 'https://www.oncf.ma/en'], LK: ['Sri Lanka Railways', 'https://www.railway.gov.lk/'],
   MY: ['KTM', 'https://www.ktmb.com.my/'], CN: ['China Railway 12306', 'https://www.12306.cn/en/index.html'] };
+// Intercity coach and bus booking sites, by country (homepages: enter the route there).
+const BUS = [
+  ['redBus', 'https://www.redbus.in/', 'Intercity buses across India', ['IN']],
+  ['FlixBus India', 'https://www.flixbus.in/', 'Intercity buses on a growing set of routes in India; check it serves your city', ['IN']],
+  ['redBus', 'https://www.redbus.my/', 'Buses across Malaysia and to Singapore', ['MY']],
+  ['redBus', 'https://www.redbus.sg/', 'Buses from Singapore to Malaysia', ['SG']],
+  ['redBus', 'https://www.redbus.id/', 'Buses and shuttles in Indonesia', ['ID']],
+  ['redBus', 'https://www.redbus.pe/', 'Intercity buses in Peru', ['PE']],
+  ['redBus', 'https://www.redbus.co/', 'Intercity buses in Colombia', ['CO']],
+  ['Omio', 'https://www.omio.com/', 'Compare trains, buses and ferries', ['EU', 'US', 'CA']],
+  ['FlixBus', 'https://global.flixbus.com/', 'Low-cost coaches between cities', ['EU', 'US', 'CA', 'BR']]
+];
+const busFor = a => BUS.filter(b => b[3].includes(a.iso) || b[3].includes(a.cont)).map(([n, u, note]) => [n, u, note]);
 // Islands and places with no mainline passenger trains near the airport.
 const NO_RAIL_AP = new Set(['LPA', 'TFS', 'ACE', 'FUE', 'IBZ', 'HER', 'RHO', 'CFU', 'KGS', 'JTR', 'FNC', 'DPS', 'HKT', 'MLE', 'ZNZ', 'SID', 'NAN', 'MRU', 'PUJ', 'MBJ', 'BGI', 'OLB', 'CUN', 'HRG', 'SSH']);
 const NO_RAIL_ISO = new Set(['CY', 'MT', 'IS', 'MV', 'FJ', 'BB', 'JM', 'DO', 'OM', 'NP']);
@@ -498,12 +511,14 @@ function stayAndGetAround(a, trip) {
   ];
   const noRail = NO_RAIL_AP.has(a.c) || NO_RAIL_ISO.has(a.iso), rail = RAIL[a.iso];
   const transit = ['Airport to town by public transport', `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(a.c + ' airport')}&destination=${encodeURIComponent(city)}&travelmode=transit`, 'Google Maps directions from the airport'];
-  const trains = noRail ? { note: `No mainline passenger trains here: get around by bus, taxi or hire car.`, links: [transit] }
-    : { note: rail ? `Trains are run by ${rail[0]}.` : 'Check local train and bus options.', links: [
-      ...(rail ? [[rail[0] + ' (official)', rail[1], 'Timetables and tickets']] : []),
+  const bus = busFor(a);
+  const trains = noRail ? { note: `No mainline passenger trains here: get around by bus, taxi or hire car.`, links: [...bus, transit] }
+    : { note: a.iso === 'IN' ? 'Trains are run by Indian Railways; book on IRCTC, the official site. Popular trains often sell out weeks ahead, especially around festivals and holidays, so book early.'
+        : rail ? `Trains are run by ${rail[0]}.` : 'Check local train and bus options.', links: [
+      ...(rail ? [[(rail[2] || rail[0]) + ' (official)', rail[1], a.iso === 'IN' ? 'Indian Railways timetables and tickets' : 'Timetables and tickets']] : []),
       ...(a.cont === 'EU' ? [['Trainline', 'https://www.thetrainline.com/', 'Trains and coaches across Europe']] : []),
       ...(['TH', 'VN', 'MY', 'KH', 'LA', 'ID', 'PH', 'SG'].includes(a.iso) ? [['12Go', 'https://12go.asia/en', 'Trains, buses and ferries in Southeast Asia']] : []),
-      transit] };
+      ...bus, transit] };
   const apps = Object.keys(RIDE).filter(k => RIDE[k].includes(a.iso)).map(k => RIDE_NAME[k]);
   const wheels = { links: [['Car hire at ' + a.c, `https://www.kayak.com/cars/${a.c}/${trip.d1}${hasOut ? '/' + trip.d2 : ''}`, hasOut ? 'Kayak, with pick-up and drop-off dates' : 'Kayak, with your pick-up date']],
     apps, moped: MOPED_ISO.has(a.iso) || MOPED_AP.has(a.c), kids: p.kids.length > 0 };

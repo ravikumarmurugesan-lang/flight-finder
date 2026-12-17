@@ -273,5 +273,10 @@ test('stay and get around: hotels carry dates and ages, islands get no train lin
   const dps = core.stayAndGetAround(data.byCode.DPS, { ...trip, rt: false });
   assert.ok(dps.wheels.apps.includes('Grab') && dps.wheels.moped);
   assert.ok(!dps.stay[0][1].includes('checkin'));
+  const goa = core.stayAndGetAround(data.byCode.GOI, trip).trains, gn = goa.links.map(l => l[0]);
+  assert.ok(gn.includes('IRCTC (official)') && gn.includes('redBus') && gn.includes('FlixBus India'));
+  assert.ok(!gn.includes('Omio') && /IRCTC/.test(goa.note));
+  const agpN = core.stayAndGetAround(data.byCode.AGP, trip).trains.links.map(l => l[0]);
+  assert.ok(agpN.includes('Omio') && agpN.includes('FlixBus') && !agpN.includes('redBus'));
   assert.ok(!core.stayAndGetAround(data.byCode.DXB, trip).trains.note.startsWith('No mainline'));
 });

@@ -475,7 +475,7 @@ function renderAround(el, a) {
     <p class="hint">Searches open on each site with your trip filled in where the site allows. These sites don't share prices with us, so none are shown here.</p>
     <div class="agrid">
       <div class="acol"><h4><span aria-hidden="true">🏨</span> Stay</h4>${g.stay.map(L).join('')}</div>
-      <div class="acol"><h4><span aria-hidden="true">🚆</span> Trains</h4><p>${esc(g.trains.note)}</p>${g.trains.links.map(L).join('')}</div>
+      <div class="acol"><h4><span aria-hidden="true">🚆</span> Trains and buses</h4><p>${esc(g.trains.note)}</p>${g.trains.links.map(L).join('')}</div>
       <div class="acol"><h4><span aria-hidden="true">🛵</span> Scooters, bikes and cars</h4>${w.links.map(L).join('')}
         ${w.apps.length ? `<p>Ride apps used in ${esc(a.country)}: <b>${esc(w.apps.join(', '))}</b>. Check the app covers ${esc(g.city)}.</p>` : ''}
         ${w.moped ? `<p class="warn">Scooter and moped hire is common here. You usually need a motorbike licence (not just a car licence), helmets are a must, and many travel insurance policies don't cover scooter accidents: check yours first.${w.kids ? ' Not recommended with young children.' : ''}</p>` : `<p>E-scooter and bike-share apps run in many cities; availability varies, so check locally.</p>`}
