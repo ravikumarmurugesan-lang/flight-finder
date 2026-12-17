@@ -457,6 +457,22 @@ async function loadOffers(force) {
     renderOffers();
   }
 }
+// Stay and get around: hotel, train, car, ride-app and scooter options for a destination (links only).
+function renderAround(el, a) {
+  if (!el) return; if (!a) { el.innerHTML = ''; return; }
+  const g = K.stayAndGetAround(a, tripObj()), L = ([n, u, note]) => `<a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)} ↗</b><small>${esc(note)}</small></a>`;
+  const w = g.wheels;
+  el.innerHTML = `<h3>Stay and get around in ${esc(g.city)}</h3>
+    <p class="hint">Searches open on each site with your trip filled in where the site allows. These sites don't share prices with us, so none are shown here.</p>
+    <div class="agrid">
+      <div class="acol"><h4><span aria-hidden="true">🏨</span> Stay</h4>${g.stay.map(L).join('')}</div>
+      <div class="acol"><h4><span aria-hidden="true">🚆</span> Trains</h4><p>${esc(g.trains.note)}</p>${g.trains.links.map(L).join('')}</div>
+      <div class="acol"><h4><span aria-hidden="true">🛵</span> Scooters, bikes and cars</h4>${w.links.map(L).join('')}
+        ${w.apps.length ? `<p>Ride apps used in ${esc(a.country)}: <b>${esc(w.apps.join(', '))}</b>. Check the app covers ${esc(g.city)}.</p>` : ''}
+        ${w.moped ? `<p class="warn">Scooter and moped hire is common here. You usually need a motorbike licence (not just a car licence), helmets are a must, and many travel insurance policies don't cover scooter accidents: check yours first.${w.kids ? ' Not recommended with young children.' : ''}</p>` : `<p>E-scooter and bike-share apps run in many cities; availability varies, so check locally.</p>`}
+      </div>
+    </div>`;
+}
 // Low-cost airlines to check directly (links only: they don't share fares with us, and we don't scrape).
 function renderLcc(a, r, t) {
   const o = origin(), seen = (offState.offers || []).filter(x => x.lowCost).map(x => x.airline);
@@ -511,7 +527,7 @@ const extrasCell = (x, req) => !req ? '<small>Not requested</small>' : x.include
 function renderOffers() {
   if (!offDest) return;
   const a = byCode[offDest], r = routeTo(a), t = tripObj(), p = offerProvider();
-  renderLcc(a, r, t);
+  renderLcc(a, r, t); renderAround($('around'), a);
   $('offH').textContent = `Flight offers: ${origin().city} → ${a.city}`;
   $('offPlan').dataset.plan = a.c; $('offPlan').textContent = `Plan the days in ${a.city}`;
   renderEntry(a);
@@ -691,6 +707,7 @@ function planData() {
 function renderPlan() {
   const d = planData(); if (!d) { $('planS').hidden = true; return; }
   const { a, r, g } = d, nights = rt() ? K.nightsBetween(st.d1, st.d2) : 0;
+  renderAround($('around2'), a);
   $('planH').textContent = planLen !== 'trip' ? `${planLen}-day plan for ${a.city}` : `${rt() ? nights + '-night' : 'First days'} plan for ${a.city}`;
   $('planLen').value = planLen;
   const usedG = r.days.some(day => day.items.some(i => i.src === 'google'));

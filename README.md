@@ -66,6 +66,14 @@ The homepage map comes from the price helper's `/trending` endpoint: the most-se
 - **Low-cost airlines** in the offers panel: airlines seen in recent fares for the route, low-cost airlines based at either end, and those with large networks in the region (`K.lowCostFor`). Ryanair, easyJet, Wizz Air and Southwest open with the route, dates and travellers filled in (`K.lccLink`); the rest open their homepage. No prices are shown for them: they don't share fares with us and the site doesn't scrape booking sites.
 - **Missing fares**: discovery merges exact-date fares with every saved fare within 3 days from a month search, and the page asks the route search for the first cards still without a fare. A card with no fare says “No saved fare near your dates” and links to a live search.
 
+## Stay and get around
+
+Each destination's offers and day plan show `K.stayAndGetAround`: Booking.com and Airbnb searches with the dates, adults and children's ages filled in, Google Hotels; the national rail operator (`RAIL` in `js/core.js`), Trainline in Europe or 12Go in Southeast Asia, and public-transport directions from the airport (islands and places without mainline trains say so); car hire at the airport on Kayak, the ride apps used in that country, and a scooter safety note where moped hire is common. Links only, no prices.
+
+## Logo
+
+`img/logo.svg` is the tab icon; `img/icon-*.png`, `favicon.ico` and `site.webmanifest` are rendered from it (see the icon tags in each page head, also in `tools/build-pages.mjs`).
+
 ## Dates and currencies
 
 Fares come for your exact dates when Aviasales has them; otherwise only fares within 3 days are shown, each labelled (“leaves 1 day earlier”), and “Search your dates” opens Aviasales with your own dates and travellers. Prices are in the departure country's currency by default (57 currencies); visitors can switch above the results.

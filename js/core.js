@@ -465,6 +465,51 @@ const LINKS = {
 const kayakLike = host => (r, t) => LINKS.kayak(r, t, host);
 const expLike = host => (r, t) => LINKS.expedia(r, t, host);
 // name, note, builder | null, homepage
+// ---------- Stay and get around (links only: hotel, rail and rental sites don't share prices with us) ----------
+// National passenger rail operators (official sites).
+const RAIL = { ES: ['Renfe', 'https://www.renfe.com/es/en'], IT: ['Trenitalia', 'https://www.trenitalia.com/en.html'], FR: ['SNCF Connect', 'https://www.sncf-connect.com/en-en/'],
+  DE: ['Deutsche Bahn', 'https://int.bahn.de/en'], GB: ['National Rail', 'https://www.nationalrail.co.uk/'], NL: ['NS', 'https://www.ns.nl/en'], BE: ['SNCB', 'https://www.belgiantrain.be/en'],
+  AT: ['ÖBB', 'https://www.oebb.at/en/'], CH: ['SBB', 'https://www.sbb.ch/en'], PT: ['CP', 'https://www.cp.pt/passageiros/en'], GR: ['Hellenic Train', 'https://www.hellenictrain.gr/en'],
+  CZ: ['České dráhy', 'https://www.cd.cz/en/'], PL: ['PKP Intercity', 'https://www.intercity.pl/en/'], HU: ['MÁV', 'https://www.mavcsoport.hu/en'], DK: ['DSB', 'https://www.dsb.dk/en/'],
+  SE: ['SJ', 'https://www.sj.se/en'], NO: ['Vy', 'https://www.vy.no/en'], FI: ['VR', 'https://www.vr.fi/en'], IE: ['Irish Rail', 'https://www.irishrail.ie/en-ie/'],
+  HR: ['HŽPP', 'https://www.hzpp.hr/en'], TR: ['TCDD Taşımacılık', 'https://ebilet.tcddtasimacilik.gov.tr/'], IN: ['IRCTC', 'https://www.irctc.co.in/'],
+  TH: ['State Railway of Thailand', 'https://www.railway.co.th/'], VN: ['Vietnam Railways', 'https://dsvn.vn/'], KR: ['Korail', 'https://www.letskorail.com/'],
+  US: ['Amtrak', 'https://www.amtrak.com/'], CA: ['VIA Rail', 'https://www.viarail.ca/en'], MA: ['ONCF', 'https://www.oncf.ma/en'], LK: ['Sri Lanka Railways', 'https://www.railway.gov.lk/'],
+  MY: ['KTM', 'https://www.ktmb.com.my/'], CN: ['China Railway 12306', 'https://www.12306.cn/en/index.html'] };
+// Islands and places with no mainline passenger trains near the airport.
+const NO_RAIL_AP = new Set(['LPA', 'TFS', 'ACE', 'FUE', 'IBZ', 'HER', 'RHO', 'CFU', 'KGS', 'JTR', 'FNC', 'DPS', 'HKT', 'MLE', 'ZNZ', 'SID', 'NAN', 'MRU', 'PUJ', 'MBJ', 'BGI', 'OLB', 'CUN', 'HRG', 'SSH']);
+const NO_RAIL_ISO = new Set(['CY', 'MT', 'IS', 'MV', 'FJ', 'BB', 'JM', 'DO', 'OM', 'NP']);
+// Ride-hailing apps widely used, by country (check the app covers the city).
+const RIDE = { grab: ['SG', 'MY', 'TH', 'VN', 'ID', 'PH', 'KH'], careem: ['AE', 'SA', 'QA', 'OM', 'JO', 'PK'], bolt: ['GB', 'IE', 'PT', 'ES', 'PL', 'CZ', 'HU', 'HR', 'MT', 'CY', 'GR', 'NL', 'BE', 'AT', 'DE', 'SE', 'NO', 'FI', 'DK', 'ZA', 'KE', 'NG', 'GH'],
+  uber: ['US', 'CA', 'MX', 'BR', 'CL', 'CO', 'PE', 'AR', 'GB', 'IE', 'FR', 'ES', 'PT', 'IT', 'NL', 'BE', 'DE', 'AT', 'CH', 'PL', 'CZ', 'HR', 'GR', 'TR', 'AE', 'SA', 'QA', 'EG', 'ZA', 'KE', 'NG', 'IN', 'LK', 'BD', 'AU', 'NZ', 'JP', 'HK', 'TW', 'SE', 'NO', 'FI', 'DK'],
+  ola: ['IN'], gojek: ['ID', 'SG'], didi: ['CN', 'MX', 'BR', 'CL', 'CO', 'PE', 'AU', 'NZ', 'JP'] };
+const RIDE_NAME = { grab: 'Grab', careem: 'Careem', bolt: 'Bolt', uber: 'Uber', ola: 'Ola', gojek: 'Gojek', didi: 'DiDi' };
+// Where tourists commonly hire mopeds or scooters (safety note shown).
+const MOPED_ISO = new Set(['TH', 'VN', 'ID', 'PH', 'LK', 'KH', 'GR', 'CY', 'MT', 'IN', 'MX', 'DO', 'JM', 'TZ', 'MV', 'MU', 'BB']);
+const MOPED_AP = new Set(['IBZ', 'PMI', 'TFS', 'LPA', 'ACE', 'FUE', 'OLB', 'CAG', 'CTA', 'PMO', 'NAP', 'DBV', 'SPU', 'FNC', 'BJV', 'DLM', 'AYT']);
+const stayCity = c => String(c).replace(/ (South|North|Heathrow|Gatwick|International)$/, '');
+function stayAndGetAround(a, trip) {
+  const p = trip.party, city = stayCity(a.city), q = encodeURIComponent(city + ', ' + a.country), hasOut = !!(trip.rt && trip.d2);
+  const ages = p.kids.map(k => k.age), adults = p.adults;
+  const stay = [
+    ['Booking.com', `https://www.booking.com/searchresults.html?ss=${q}${hasOut ? `&checkin=${trip.d1}&checkout=${trip.d2}` : ''}&group_adults=${adults}&group_children=${ages.length}${ages.map(x => '&age=' + x).join('')}&no_rooms=1`, hasOut ? 'Your dates, adults and children\u2019s ages' : 'Your travellers; enter the dates there'],
+    ['Airbnb', `https://www.airbnb.com/s/${encodeURIComponent(city + '--' + a.country).replace(/%20/g, '-')}/homes?adults=${adults}&children=${ages.filter(x => x >= 2).length}&infants=${ages.filter(x => x < 2).length}${hasOut ? `&checkin=${trip.d1}&checkout=${trip.d2}` : ''}`, hasOut ? 'Your dates and travellers' : 'Your travellers; enter the dates there'],
+    ['Google Hotels', 'https://www.google.com/travel/search?q=' + encodeURIComponent('hotels in ' + city), 'Map of hotels; enter dates and guests there']
+  ];
+  const noRail = NO_RAIL_AP.has(a.c) || NO_RAIL_ISO.has(a.iso), rail = RAIL[a.iso];
+  const transit = ['Airport to town by public transport', `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(a.c + ' airport')}&destination=${encodeURIComponent(city)}&travelmode=transit`, 'Google Maps directions from the airport'];
+  const trains = noRail ? { note: `No mainline passenger trains here: get around by bus, taxi or hire car.`, links: [transit] }
+    : { note: rail ? `Trains are run by ${rail[0]}.` : 'Check local train and bus options.', links: [
+      ...(rail ? [[rail[0] + ' (official)', rail[1], 'Timetables and tickets']] : []),
+      ...(a.cont === 'EU' ? [['Trainline', 'https://www.thetrainline.com/', 'Trains and coaches across Europe']] : []),
+      ...(['TH', 'VN', 'MY', 'KH', 'LA', 'ID', 'PH', 'SG'].includes(a.iso) ? [['12Go', 'https://12go.asia/en', 'Trains, buses and ferries in Southeast Asia']] : []),
+      transit] };
+  const apps = Object.keys(RIDE).filter(k => RIDE[k].includes(a.iso)).map(k => RIDE_NAME[k]);
+  const wheels = { links: [['Car hire at ' + a.c, `https://www.kayak.com/cars/${a.c}/${trip.d1}${hasOut ? '/' + trip.d2 : ''}`, hasOut ? 'Kayak, with pick-up and drop-off dates' : 'Kayak, with your pick-up date']],
+    apps, moped: MOPED_ISO.has(a.iso) || MOPED_AP.has(a.c), kids: p.kids.length > 0 };
+  return { city, stay, trains, wheels };
+}
+
 // Low-cost airlines: direct searches on the airline's own website. Several low-cost airlines sell
 // mainly on their own sites, so comparison sites can miss their fares; we never show a price for them
 // (they don't share fares with us), only a link. Prefilled where the airline's search URL is known.
@@ -620,7 +665,7 @@ const core = {
   validateParty, seatsOf, peopleOf, partyText, partyCounts,
   comparable, rankOffers, itinKey, groupOffers,
   km, estMinutes, fmtDur, nearbyAirports, originCodes,
-  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, groupVisa, lccLink, lowCostFor, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
+  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, groupVisa, lccLink, lowCostFor, stayAndGetAround, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
   LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull, dateFit
 };
 if (typeof module === 'object' && module.exports) module.exports = core; else root.FFCORE = core;

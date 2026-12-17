@@ -225,3 +225,16 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
 .tmh2{font:700 16px 'Barlow Condensed',sans-serif;color:#ffd166;text-align:right;line-height:1}.tmh2 small{display:block;font:500 10px Barlow,sans-serif;color:#9fb2d6}
 .tmore{display:inline-block;margin-top:10px;color:#ffd166;font-weight:600;font-size:14px;text-decoration:none}.tmore:hover{text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.live{animation:none}}
+
+/* Stay and get around */
+.around{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.around h3{margin:0 0 4px}
+.agrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:10px}
+.acol{display:flex;flex-direction:column;gap:8px}
+.acol h4{margin:0;font:700 20px 'Barlow Condensed',sans-serif}
+.acol p{margin:0;font-size:14px;color:var(--mut)}.acol p b{color:var(--ink)}
+.acol a{background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;color:var(--ink);text-decoration:none;display:grid;gap:2px}
+.acol a:hover{border-color:var(--acc)}.acol a small{color:var(--mut);font-size:13px}
+.acol .warn{background:light-dark(#fff4e5,#3a2a10);border-inline-start:4px solid #ff9f1a;padding:8px 10px;border-radius:8px;color:var(--ink)}
+@media (max-width:860px){.agrid{grid-template-columns:1fr}}
+@media print{.around{display:none}}

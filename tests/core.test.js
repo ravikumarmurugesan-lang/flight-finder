@@ -261,3 +261,17 @@ test('low-cost airlines: route seen first, then home and destination bases, link
   const home = core.lccLink('jet2.com', r, t);
   assert.equal(home.filled, false); assert.equal(home.url, 'https://www.jet2.com/');
 });
+
+test('stay and get around: hotels carry dates and ages, islands get no train links, moped note where common', () => {
+  const trip = { d1: '2027-02-10', d2: '2027-02-17', rt: true, party: { adults: 2, kids: [{ age: 5 }, { age: 1 }] } };
+  const agp = core.stayAndGetAround(data.byCode.AGP, trip);
+  assert.ok(agp.stay[0][1].includes('checkin=2027-02-10') && agp.stay[0][1].includes('age=5&age=1'));
+  assert.ok(agp.trains.links.some(l => l[0].startsWith('Renfe')));
+  assert.deepEqual(agp.wheels.apps, ['Bolt', 'Uber']);
+  const tfs = core.stayAndGetAround(data.byCode.TFS, trip);
+  assert.equal(tfs.city, 'Tenerife'); assert.match(tfs.trains.note, /No mainline passenger trains/); assert.equal(tfs.wheels.moped, true);
+  const dps = core.stayAndGetAround(data.byCode.DPS, { ...trip, rt: false });
+  assert.ok(dps.wheels.apps.includes('Grab') && dps.wheels.moped);
+  assert.ok(!dps.stay[0][1].includes('checkin'));
+  assert.ok(!core.stayAndGetAround(data.byCode.DXB, trip).trains.note.startsWith('No mainline'));
+});
