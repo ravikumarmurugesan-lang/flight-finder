@@ -284,3 +284,30 @@ body[data-view=trip] #planS{margin-top:0}
  .ttabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.ttabs button{white-space:nowrap;padding:9px 10px;font-size:14px}
 }
 @media print{.views,.ttabs{display:none}}
+
+/* ===== Fresh look: ocean-and-sand theme ===== */
+:root{--sky:light-dark(#0b6477,#3fb3c4);--sky2:light-dark(#08414f,#0a3540);
+--bg:light-dark(#fbf7f1,#0a171c);--card:light-dark(#fff,#10242b);--line:light-dark(#e6ddd0,#21414b);
+--mut:light-dark(#5a6670,#9fb6bd);--ink:light-dark(#10222a,#e9f1f2);--acc:#e8532f;--c-blue:#0b6477;--c-violet:#2a7f8f}
+body{background:
+ radial-gradient(700px 420px at 100% 30%,light-dark(#fde9d6,#13303a) 0,transparent 65%) fixed,
+ radial-gradient(800px 600px at 0 100%,light-dark(#e3f3f1,#0b2a30) 0,transparent 60%) fixed,var(--bg)}
+h1,h2,h3,.step legend{font-family:"Bricolage Grotesque","Barlow Condensed",Barlow,sans-serif;letter-spacing:-.015em}
+header h1{font-weight:800;line-height:1.02}
+header{background:
+ radial-gradient(#ffffff17 1.2px,transparent 1.6px) 0 0/24px 24px,
+ radial-gradient(600px 300px at 15% 110%,#1fa39a55 0,transparent 70%),
+ linear-gradient(165deg,#062a33 0%,#0a4a58 50%,#0f6c78 100%)}
+/* no sun: a dashed flight path with a small plane instead, kept clear of the top bar */
+header::before{width:min(40vw,520px);height:140px;right:3%;top:84px;border-radius:0;opacity:.55;mix-blend-mode:normal;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 170'%3E%3Cpath d='M10 160 C140 20 360 10 520 60' fill='none' stroke='%23fff' stroke-width='2.5' stroke-dasharray='2 12' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='160' r='6' fill='%23ffcf70'/%3E%3Cg transform='translate(528 64) rotate(18)'%3E%3Cpath d='M-14 0 L10 -2 L16 0 L10 2 Z M-2 -1 L-8 -12 L-4 -12 L6 -1 Z M-2 1 L-8 12 L-4 12 L6 1 Z M-14 0 L-18 -6 L-15 -6 L-10 -1Z M-14 0 L-18 6 L-15 6 L-10 1Z' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+@media(max-width:900px){header::before{display:none}}
+.cloud{display:none!important}
+.hi{background:linear-gradient(90deg,#ffcf70,#ff8f6b);-webkit-background-clip:text;background-clip:text}
+.views a[aria-current=page]{background:var(--sky2);color:#fff}
+:root:not([data-theme=dark]) .views a[aria-current=page]{background:#0a4a58}
+.seg [role=radio][aria-checked=true]{background:#0a4a58}
+form,.route,.card,.dcard,.tcard{box-shadow:0 10px 28px #10222a14}
+form{border-radius:22px}
+.tmini{background:radial-gradient(130% 120% at 0% 0%,#14606c 0%,#0a3540 60%,#061f26 100%);box-shadow:0 18px 40px #06262e40}
+.tmini h2{font-family:"Bricolage Grotesque","Barlow Condensed",sans-serif}

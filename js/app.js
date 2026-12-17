@@ -983,7 +983,7 @@ const SITE = 'https://holidayflightfinder.com', TR_HOST = 'holidayflightfinder-c
 const curLang = () => (location.hostname === TR_HOST && new URLSearchParams(location.search).get('_x_tr_tl')) || 'en';
 (function fillLang() {
   const cur = curLang();
-  $('lang').innerHTML = LANGS.map(([c, n]) => `<option value="${c}" lang="${c}">${esc(n)}${c !== 'en' ? ' (machine translated)' : ''}</option>`).join('');
+  $('lang').innerHTML = LANGS.map(([c, n]) => `<option value="${c}" lang="${c}">${esc(n)}</option>`).join('');
   $('lang').value = LANGS.some(l => l[0] === cur) ? cur : 'en';
   $('lang').onchange = e => {
     const to = e.target.value, q = new URLSearchParams(location.search);
