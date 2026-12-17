@@ -200,3 +200,28 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
 .wchip b{font-size:17px;line-height:1.15}.wchip small{opacity:.85}.wchip .wf{margin-top:auto;font-weight:600;opacity:1}
 .wchip .visa{margin:4px 0 0;font-size:11px;color-scheme:light}.wchip .visa span{background:#fff9;border-color:transparent;padding:0 7px}.wchip .visa small{display:none}
 @media (prefers-reduced-motion:reduce){.wchip{transition:none}.wchip:hover{transform:none}}
+
+/* Trending now, beside the search form */
+.side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.side .route{flex:0 0 auto;gap:6px;padding:14px 18px}
+.side .tmini{order:-1}
+.side .route svg{max-height:64px}
+.side .route .codes b{font-size:clamp(34px,4vw,48px)}
+.tmini{background:radial-gradient(130% 120% at 0% 0%,#1d3f8f 0%,#0b1a3a 60%,#070f24 100%);color:#e8f0ff;border-radius:20px;padding:16px 18px 14px;box-shadow:0 18px 40px #1a0b5a40;border-top:6px solid #ff5a36}
+.tmh{display:flex;align-items:center;gap:10px}
+.tmini h2{margin:0;font:700 26px/1.1 'Barlow Condensed',sans-serif;color:#fff}
+.live{width:10px;height:10px;border-radius:50%;background:#ff5a36;box-shadow:0 0 0 0 #ff5a36aa;animation:live 1.8s infinite}
+@keyframes live{70%{box-shadow:0 0 0 10px #ff5a3600}100%{box-shadow:0 0 0 0 #ff5a3600}}
+.tms{margin:2px 0 8px;font-size:13px;color:#b9c9ea}
+.tmap{position:relative;aspect-ratio:1000/389;margin:0 -4px 8px}
+.tmap img{position:absolute;inset:0;width:100%;height:100%;opacity:.14}
+.tmap svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tmd{fill:#ff5a36}.tmd.top{fill:#ffd166}
+.tml{fill:#fff;font:700 30px Barlow,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#0b1a3a;stroke-width:7px}
+.tmlist{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.tmrow{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:7px 10px;border-radius:10px;background:#ffffff0d;cursor:pointer;transition:background .2s}
+.tmrow:hover{background:#ffffff24}.tmrow:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tmrow .wnm b{font-size:15px}.tmrow .wnm small{font-size:12px}
+.tmh2{font:700 16px 'Barlow Condensed',sans-serif;color:#ffd166;text-align:right;line-height:1}.tmh2 small{display:block;font:500 10px Barlow,sans-serif;color:#9fb2d6}
+.tmore{display:inline-block;margin-top:10px;color:#ffd166;font-weight:600;font-size:14px;text-decoration:none}.tmore:hover{text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.live{animation:none}}

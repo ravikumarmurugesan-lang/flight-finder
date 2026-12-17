@@ -901,6 +901,7 @@ function renderWorld() {
   const dots = L.map((t, i) => { const b = byCode[t.code], r = 3 + 5 * t.score / max;
     return `<g class="wdot${i === wSel ? ' on' : ''}" data-wi="${i}" transform="translate(${wx(b.lo).toFixed(1)},${wy(b.la).toFixed(1)})"><circle class="wpulse" r="${r.toFixed(1)}" style="animation-delay:${(i * 0.3) % 2}s"/><circle r="${r.toFixed(1)}"/>${i === wSel ? `<text class="wlab" y="${(-r - 6).toFixed(1)}">${esc(placeName(b))}</text>` : ''}</g>`; }).join('');
   $('wsvg').innerHTML = `<g>${arcs}</g>${hubs}${dots}`;
+  renderTrendMini();
   const h = typHi(a), from = sel.hubs.map(c => hubBy[c] ? hubBy[c].city : c);
   $('wdet').innerHTML = `<p class="wkick">#${wSel + 1} trending</p><h3>${esc(placeName(a))}<small>${esc(a.country)}</small></h3>
     <p>Searched from ${from.length} of ${world.hubs.length} hubs: ${esc(from.join(', '))}.</p>
@@ -913,6 +914,21 @@ function renderWorld() {
   }).join('');
   $('worldSub').textContent = `What travellers are searching for right now, from ${world.hubs.map(h => h.city).join(', ')}.`;
   $('wNote').textContent = `Ranked by how often Aviasales users searched routes from these ${world.hubs.length} hubs this month and next, with domestic routes left out${world.checkedAt ? '; updated ' + new Date(world.checkedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}. Popularity, not price: tap “Fares from ${o.city}” for indicative fares from your airport.`;
+}
+// Compact version beside the search form: top 5, tap for fares from your airport.
+function renderTrendMini() {
+  const T = $('tmini'); if (!T) return;
+  if (world.state !== 'ok' || !world.list.length) { T.hidden = true; return; }
+  T.hidden = false;
+  const L = world.list.slice(0, 5), o = origin(), max = world.list[0].score;
+  $('tminiSub').textContent = `Most-searched from ${world.hubs.length} big airports worldwide`;
+  const lab = [];
+  $('tmsvg').innerHTML = world.list.map((t, i) => { const b = byCode[t.code], r = 4 + 9 * t.score / max, x = wx(b.lo), y = wy(b.la);
+    const show = i < 4 && !lab.some(([lx, ly]) => Math.abs(lx - x) < 170 && Math.abs(ly - y) < 45); if (show) lab.push([x, y]);
+    return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle class="wpulse" r="${r.toFixed(1)}" style="animation-delay:${(i * 0.35) % 2}s"/><circle class="tmd${i < 5 ? ' top' : ''}" r="${r.toFixed(1)}"/>${show ? `<text class="tml" y="${(-r - 6).toFixed(1)}">${esc(placeName(b))}</text>` : ''}</g>`; }).join('');
+  $('tmlist').innerHTML = L.map((t, i) => { const b = byCode[t.code], h = typHi(b);
+    const go = b.c !== st.oa ? ` data-wgo="${b.c}"` : '';
+    return `<li><button type="button" class="tmrow"${go} title="${go ? 'See fares from ' + esc(o.city) : ''}"><span class="wrk">${i + 1}</span><span class="wnm"><b>${esc(placeName(b))}</b><small>${esc(b.country)}${h != null ? ' · ' + h + '°C' : ''}</small></span><span class="tmh2">${t.hubs.length}/${world.hubs.length}<small>hubs</small></span></button></li>`; }).join('');
 }
 function startWorldCycle() {
   clearInterval(wTimer); if (reduced() || world.state !== 'ok') return;

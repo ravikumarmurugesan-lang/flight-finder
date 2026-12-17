@@ -10,13 +10,13 @@
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/"},{"@type":"WebApplication","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/","applicationCategory":"TravelApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Family holiday flight finder: destinations matched to your trip type and the month's typical weather, indicative fares, booking-site comparison and a day-by-day plan."}]}</script>
 <meta name="claude:search" content="Family holiday flight finder: choose a departure airport, a region or exact destination, dates, travellers with children's ages, a budget and trip type. It shortlists destinations (best family fit, lowest checked fare, shortest journey), shows popular and cheapest destinations when a fare feed is connected, labels indicative prices honestly, compares seller offers for one itinerary, and links to booking sites with the trip filled in.">
-<script src="affiliates.js?v=202612161836"></script>
-<script src="js/data.js?v=202612161836"></script>
-<script src="js/core.js?v=202612161836"></script>
+<script src="affiliates.js?v=202612170931"></script>
+<script src="js/data.js?v=202612170931"></script>
+<script src="js/core.js?v=202612170931"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=202612161836">
-<link rel="stylesheet" href="css/shortlist.css?v=202612161836">
+<link rel="stylesheet" href="css/app.css?v=202612170931">
+<link rel="stylesheet" href="css/shortlist.css?v=202612170931">
 </head>
 <body>
 <div class="demo-banner" id="demoBanner" hidden role="status"></div>
@@ -131,6 +131,7 @@
      <button type="button" class="btn go" id="wNext">Next →</button>
     </div>
    </form>
+   <div class="side">
    <div class="route" aria-live="polite">
     <div class="ptop"><span class="badge" id="rHol" hidden></span><span id="rTrip"></span></div>
     <div class="codes"><div><b id="rFrom">—</b><span id="rFromN"></span></div><div style="text-align:right"><b id="rTo">—</b><span id="rToN"></span></div></div>
@@ -147,6 +148,14 @@
     <div class="tear"></div>
     <div class="stats"><div><strong id="sWho">—</strong>Travellers</div><div><strong id="sBud">—</strong>Budget</div><div><strong id="sBags">—</strong>Checked bags</div></div>
     <div class="edit-row"><button type="button" class="btn swap" data-edit="1">Edit from</button><button type="button" class="btn swap" data-edit="3">Edit dates</button><button type="button" class="btn swap" data-edit="4">Edit travellers</button><button type="button" class="btn swap" data-edit="5">Edit budget</button></div>
+   </div>
+   <aside id="tmini" class="tmini" hidden aria-labelledby="tminiH">
+    <div class="tmh"><h2 id="tminiH">Trending now</h2><span class="live" aria-hidden="true"></span></div>
+    <p class="tms" id="tminiSub"></p>
+    <div class="tmap"><img src="img/world.svg" alt="" aria-hidden="true" width="1000" height="389"><svg id="tmsvg" viewBox="0 0 1000 389" aria-hidden="true"></svg></div>
+    <ol id="tmlist" class="tmlist"></ol>
+    <a class="tmore" href="#worldS">See the world map and all 10 ↓</a>
+   </aside>
    </div>
   </div>
  </div>
@@ -271,6 +280,6 @@
   <div class="dlg-btns"><button value="cancel" class="btn swap">Go back</button><button value="ok" class="btn go" id="rfOk">Continue</button></div>
  </form>
 </dialog>
-<script src="js/app.js?v=202612161836"></script>
+<script src="js/app.js?v=202612170931"></script>
 </body>
 </html>
