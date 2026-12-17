@@ -486,7 +486,7 @@ const BUS = [
   ['redBus', 'https://www.redbus.pe/', 'Intercity buses in Peru', ['PE']],
   ['redBus', 'https://www.redbus.co/', 'Intercity buses in Colombia', ['CO']],
   ['Omio', 'https://www.omio.com/', 'Compare trains, buses and ferries', ['EU', 'US', 'CA']],
-  ['FlixBus', 'https://global.flixbus.com/', 'Low-cost coaches between cities', ['EU', 'US', 'CA', 'BR']]
+  ['FlixBus', 'https://www.flixbus.com/', 'Low-cost coaches between cities', ['EU', 'US', 'CA', 'BR']]
 ];
 const busFor = a => BUS.filter(b => b[3].includes(a.iso) || b[3].includes(a.cont)).map(([n, u, note]) => [n, u, note]);
 // Islands and places with no mainline passenger trains near the airport.
