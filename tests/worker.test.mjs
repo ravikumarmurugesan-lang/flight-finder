@@ -129,3 +129,36 @@ test('trending adds up popularity across hubs, drops domestic routes and unknown
   assert.ok(t.find(x => x.code === 'DXB').hubs.length === 1, 'Dubai from Dubai dropped');
   assert.equal(HUBS.length, 8);
 });
+
+// ---------- Claude connector (MCP) ----------
+const rpc = (method, params, id = 1) => worker.fetch(new Request('https://helper.test/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) }), env, { waitUntil() {} });
+test('connector: initialize, list read-only tools, notifications get 202', async () => {
+  const r = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.result.protocolVersion, '2025-06-18');
+  assert.equal(j.result.serverInfo.name, 'holiday-flight-finder');
+  const n = await worker.fetch(new Request('https://helper.test/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) }), env, {});
+  assert.equal(n.status, 202);
+  const tools = (await (await rpc('tools/list', {})).json()).result.tools;
+  assert.deepEqual(tools.map(t => t.name), ['find_destinations', 'get_fares', 'check_visa', 'destination_weather', 'plan_days', 'booking_links']);
+  for (const t of tools) { assert.ok(t.title && t.annotations.readOnlyHint === true && t.annotations.destructiveHint === false, t.name); assert.equal(t.inputSchema.type, 'object'); }
+  assert.equal((await worker.fetch(new Request('https://helper.test/mcp'), env, {})).status, 405);
+});
+test('connector: fares are per adult, labelled indicative, never multiplied', async () => {
+  _resetAirlines();
+  mockFetch(() => new Response(JSON.stringify({ success: true, data: [row('MAN', 'AGP', 69, { origin: 'MAN', destination: 'AGP', destination_airport: 'AGP', departure_at: '2027-02-14T07:00:00Z', return_at: '2027-02-21T12:00:00Z' })] })));
+  const j = await (await rpc('tools/call', { name: 'get_fares', arguments: { from: 'MAN', to: 'Malaga', depart_date: '2027-02-14', currency: 'GBP' } })).json();
+  assert.equal(j.result.isError, false);
+  assert.equal(j.result.structuredContent.fares[0].price_per_adult, 69);
+  assert.match(j.result.content[0].text, /per adult; not a quote/);
+  assert.doesNotMatch(j.result.content[0].text, /£138|£276/);
+});
+test('connector: unknown places and bad dates are explained, not crashes', async () => {
+  const a = await (await rpc('tools/call', { name: 'destination_weather', arguments: { destination: 'Atlantis' } })).json();
+  assert.equal(a.result.isError, true); assert.match(a.result.content[0].text, /isn't one of/);
+  const b = await (await rpc('tools/call', { name: 'get_fares', arguments: { from: 'MAN', depart_date: '2001-01-01' } })).json();
+  assert.equal(b.result.isError, true); assert.match(b.result.content[0].text, /past/);
+  const c = await (await rpc('tools/call', { name: 'nope', arguments: {} })).json();
+  assert.equal(c.error.code, -32602);
+});

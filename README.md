@@ -119,3 +119,9 @@ Legal pages: [privacy.html](privacy.html) and [affiliate-disclosure.html](affili
 - The destination region defaults to the visitor's own part of the world, and "Anywhere in the world" searches every listed destination.
 - The site never assumes a starting airport: if the visitor's location can't be worked out, it asks them to choose one (and saves nothing until they do).
 - The "Where's warm" month pages group ideas by region instead of measuring from one European airport.
+
+## Claude connector (MCP)
+
+`price-helper/src/mcp.js` serves a remote MCP server at `https://holidayflightfinder-prices.ravikumarmurugesan.workers.dev/mcp` (Streamable HTTP, stateless JSON, no login). Six read-only tools reuse the site's own logic (`js/core.js`, `js/data.js`, `js/places.js`) and the price helper's 30-minute fare cache:
+`find_destinations`, `get_fares`, `check_visa`, `destination_weather`, `plan_days`, `booking_links`.
+Fares keep the site's rules: per adult, labelled indicative, never multiplied into a family price. Requests are limited to 120 a minute per caller IP (best effort, per Worker instance). Users add it in Claude under Settings → Connectors → Add custom connector; see `claude.html`. Test with `npx @modelcontextprotocol/inspector --cli <url> --transport http --method tools/list`.

@@ -9,10 +9,12 @@
 // GET /discover?origins=FRA&d1=...&d2=...&cur=eur[&dests=...]   -> cheapest + most popular destinations
 // GET /places?code=LCA[&kids=1]   -> things to do (Google Places), see places.js
 // GET /trending                    -> destinations searched most worldwide now (8 hubs, popularity), cached 6 hours
+// POST /mcp                       -> Claude connector (Model Context Protocol, read-only tools), see mcp.js
 // GET /where                       -> the visitor's approximate location from Cloudflare (country, city, coordinates); nothing is stored
 
 import { places } from './places.js';
 import { trending } from './trending.js';
+import { mcp, MCP_CORS } from './mcp.js';
 
 const API = 'https://api.travelpayouts.com/aviasales/v3/prices_for_dates';
 const AIRLINES = 'https://api.travelpayouts.com/data/en/airlines.json';
@@ -28,6 +30,10 @@ export default {
     const allowed = (env.ALLOWED_ORIGINS || 'https://holidayflightfinder.com').split(',').map(s => s.trim());
     const origin = req.headers.get('Origin') || '';
     const cors = { 'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0], 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Vary': 'Origin' };
+    if (url.pathname === '/mcp') {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: MCP_CORS });
+      return mcp(req, env, ctx, { fares: (kind, q) => cachedFares(kind, q, env, ctx, url.origin) });
+    }
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     if (req.method !== 'GET' || !['/prices', '/discover', '/places', '/where', '/trending'].includes(url.pathname)) return json({ error: 'not_found' }, 404, cors);
     if (url.pathname === '/where') {
@@ -57,22 +63,27 @@ export default {
     const q = parseQuery(url.searchParams);
     if (q.error) return json({ error: 'bad_request', detail: q.error }, 400, cors);
 
-    const cache = (typeof caches !== 'undefined' && caches.default) || null;
-    const key = new Request(url.origin + url.pathname + '?' + [CACHE_VER, q.origins.join('.'), q.dest, q.dests.join('.'), q.d1, q.d2, q.cur].join('|'));
-    if (cache) { const hit = await cache.match(key); if (hit) return withCors(hit, cors); }
-
-    let body;
     try {
-      body = url.pathname === '/prices' ? await prices(env, q) : await discover(env, q);
+      const body = await cachedFares(url.pathname.slice(1), q, env, ctx, url.origin);
+      return json(body, 200, { ...cors, 'Cache-Control': 'public, max-age=1800' });
     } catch (e) {
       // A provider failure is not "no flights": tell the page so it can show fallback searches.
       return json({ error: 'provider_unavailable', detail: e instanceof ProviderError ? e.message : 'error' }, 502, cors);
     }
-    const res = json({ ...body, basis: BASIS, currency: q.cur, checkedAt: new Date().toISOString(), source: 'Travelpayouts Data API (Aviasales)' }, 200, { ...cors, 'Cache-Control': 'public, max-age=1800' });
-    if (cache && ctx && ctx.waitUntil) ctx.waitUntil(cache.put(key, res.clone()));
-    return res;
   },
 };
+
+// Fares for the site and the Claude connector, cached 30 minutes (same key for both, so they share answers).
+export async function cachedFares(kind, q, env, ctx, base) {
+  const cache = (typeof caches !== 'undefined' && caches.default) || null;
+  const key = new Request((base || 'https://cache.local') + '/' + kind + '?' + [CACHE_VER, q.origins.join('.'), q.dest || '', (q.dests || []).join('.'), q.d1, q.d2 || '', q.cur].join('|'));
+  if (cache) { const hit = await cache.match(key); if (hit) return hit.json(); }
+  if (!env.TP_TOKEN) throw new ProviderError('not_configured', 503);
+  const body = kind === 'prices' ? await prices(env, { dests: [], dest: '', d2: '', ...q }) : await discover(env, { dests: [], dest: '', d2: '', ...q });
+  const out = { ...body, basis: BASIS, currency: q.cur, checkedAt: new Date().toISOString(), source: 'Travelpayouts Data API (Aviasales)' };
+  if (cache) { const put = cache.put(key, new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1800' } })); if (ctx && ctx.waitUntil) ctx.waitUntil(put); }
+  return out;
+}
 
 // Bump when the response format changes, so cached answers in the old format are not served.
 const CACHE_VER = 'v3';
