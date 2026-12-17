@@ -656,6 +656,17 @@ function bySource(offers) {
   return [...best.values()].sort((a, b) => a.fare.minor - b.fare.minor);
 }
 
+// Cheapest recent feed fare per low-cost airline in a list. Feed names vary ("Wizz Air UK", "Jet2.com"),
+// so match on the start of the name. Returns [{ a: airline, o: offer }] cheapest first.
+function lccFares(offers, list) {
+  const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''), out = [];
+  for (const { a } of list) {
+    const n = norm(a.n); if (!n) continue;
+    const hit = (offers || []).filter(o => o.source === 'feed' && o.fare && o.fare.minor && norm(o.airline).startsWith(n)).sort((x, y) => x.fare.minor - y.fare.minor)[0];
+    if (hit) out.push({ a, o: hit });
+  }
+  return out.sort((x, y) => x.o.fare.minor - y.o.fare.minor);
+}
 // Unknown stays unknown: null/''/undefined never become 0 ("nonstop").
 const numOrNull = v => v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null : +v;
 
@@ -680,7 +691,7 @@ const core = {
   validateParty, seatsOf, peopleOf, partyText, partyCounts,
   comparable, rankOffers, itinKey, groupOffers,
   km, estMinutes, fmtDur, nearbyAirports, originCodes,
-  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, groupVisa, lccLink, lowCostFor, stayAndGetAround, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
+  budgetCheck, expMatch, scoreCandidates, MONTHS, buildAgenda, visaInfo, groupVisa, lccLink, lowCostFor, lccFares, stayAndGetAround, passportNotes, entryLinks, EEA_CH, SCHENGEN, pickShortlist,
   LINKS, SITES, slug, safeUrl, httpsUrl, normalizeFeedOffer, siteLink, bySource, numOrNull, dateFit
 };
 if (typeof module === 'object' && module.exports) module.exports = core; else root.FFCORE = core;

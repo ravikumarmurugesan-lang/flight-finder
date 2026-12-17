@@ -280,3 +280,10 @@ test('stay and get around: hotels carry dates and ages, islands get no train lin
   assert.ok(agpN.includes('Omio') && agpN.includes('FlixBus') && !agpN.includes('redBus'));
   assert.ok(!core.stayAndGetAround(data.byCode.DXB, trip).trains.note.startsWith('No mainline'));
 });
+
+test('lccFares matches feed airline names to the directory and keeps the cheapest', () => {
+  const ez = { n: 'easyJet' }, wz = { n: 'Wizz Air' }, fr = { n: 'Ryanair' };
+  const off = (airline, minor, source = 'feed') => ({ source, airline, fare: { minor } });
+  const r = core.lccFares([off('easyJet', 9000), off('easyJet', 7000), off('Wizz Air UK', 5000), off('Ryanair', 4000, 'web'), off('Jet2.com', 3000)], [{ a: ez }, { a: wz }, { a: fr }]);
+  assert.deepStrictEqual(r.map(x => [x.a.n, x.o.fare.minor]), [['Wizz Air', 5000], ['easyJet', 7000]]);
+});
