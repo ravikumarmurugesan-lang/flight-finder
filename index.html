@@ -15,18 +15,25 @@
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/"},{"@type":"WebApplication","name":"Holiday Flight Finder","url":"https://holidayflightfinder.com/","applicationCategory":"TravelApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Family holiday flight finder: destinations matched to your trip type and the month's typical weather, indicative fares, booking-site comparison and a day-by-day plan."}]}</script>
 <meta name="claude:search" content="Family holiday flight finder: choose a departure airport, a region or exact destination, dates, travellers with children's ages, a budget and trip type. It shortlists destinations (best family fit, lowest checked fare, shortest journey), shows popular and cheapest destinations when a fare feed is connected, labels indicative prices honestly, compares seller offers for one itinerary, and links to booking sites with the trip filled in.">
-<script src="affiliates.js?v=202612170934"></script>
-<script src="js/data.js?v=202612170934"></script>
-<script src="js/core.js?v=202612170934"></script>
+<script src="affiliates.js?v=202612170940"></script>
+<script src="js/data.js?v=202612170940"></script>
+<script src="js/core.js?v=202612170940"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=202612170934">
-<link rel="stylesheet" href="css/shortlist.css?v=202612170934">
+<link rel="stylesheet" href="css/app.css?v=202612170940">
+<link rel="stylesheet" href="css/shortlist.css?v=202612170940">
 </head>
 <body>
 <div class="demo-banner" id="demoBanner" hidden role="status"></div>
 <header>
  <svg class="cloud" viewBox="0 0 200 60" style="width:170px;right:3%;top:24px" aria-hidden="true"><path d="M30 50h140a22 22 0 0 0-6-43 30 30 0 0 0-56-4A24 24 0 0 0 66 20a18 18 0 0 0-36 30z"/></svg>
+ <div class="wrap topbar">
+  <a class="brand" href="/" aria-label="Holiday Flight Finder home"><img src="img/logo.svg" width="36" height="36" alt=""><span>Holiday Flight Finder</span></a>
+  <div class="tctl">
+   <label class="tsel" title="Currency for prices"><span class="tico" aria-hidden="true">💱</span><select id="curTop" aria-label="Currency for prices"></select></label>
+   <label class="tsel" title="Language"><span class="tico" aria-hidden="true">🌐</span><select id="lang" aria-label="Language"></select></label>
+  </div>
+ </div>
  <div class="wrap">
   <h1>Find a holiday that fits your <span class="hi">family</span> and your <span class="hi">budget</span></h1>
   <p id="lede">Discover destinations and open flight searches with your trip details.</p>
@@ -287,6 +294,6 @@
   <div class="dlg-btns"><button value="cancel" class="btn swap">Go back</button><button value="ok" class="btn go" id="rfOk">Continue</button></div>
  </form>
 </dialog>
-<script src="js/app.js?v=202612170934"></script>
+<script src="js/app.js?v=202612170940"></script>
 </body>
 </html>

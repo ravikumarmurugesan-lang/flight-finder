@@ -238,3 +238,20 @@ label.chk.sm{min-height:32px;font-size:14px;white-space:nowrap}label.chk.sm inpu
 .acol .warn{background:light-dark(#fff4e5,#3a2a10);border-inline-start:4px solid #ff9f1a;padding:8px 10px;border-radius:8px;color:var(--ink)}
 @media (max-width:860px){.agrid{grid-template-columns:1fr}}
 @media print{.around{display:none}}
+
+/* Top bar: brand, currency, language */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:700 22px 'Barlow Condensed',sans-serif;letter-spacing:.01em}
+.brand img{border-radius:9px;box-shadow:0 4px 14px #0004}
+.tctl{display:flex;gap:8px;align-items:center}
+.tsel{position:relative;display:flex;align-items:center;background:#ffffff1f;border:1px solid #ffffff40;border-radius:999px;padding:0 4px 0 10px;backdrop-filter:blur(6px);transition:background .2s}
+.tsel:hover,.tsel:focus-within{background:#ffffff33}
+.tico{font-size:15px}
+.tsel select{all:unset;cursor:pointer;color:#fff;font:600 14px Barlow,sans-serif;padding:7px 22px 7px 6px;min-height:20px;max-width:150px;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 6px center}
+.tsel select:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:999px}
+.tsel select option{color:#0d1b2a;background:#fff}
+@media (max-width:560px){.brand span{display:none}.tsel select{max-width:110px}}
+#curTop{width:86px}#lang{width:118px}
+.topbar{flex-wrap:nowrap}
+@media (max-width:560px){#curTop{width:72px}#lang{width:92px}.tsel{padding-left:8px}.tctl{gap:6px}.brand img{width:32px;height:32px}}

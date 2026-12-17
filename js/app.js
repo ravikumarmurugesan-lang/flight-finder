@@ -155,6 +155,8 @@ function fillStatic() {
   const curName = c => { try { return new Intl.DisplayNames(undefined, { type: 'currency' }).of(c); } catch (e) { return c; } };
   const curOpts = [...CURS].sort().map(c => `<option value="${c}">${c} · ${esc(curName(c))}</option>`).join('');
   $('cur').innerHTML = curOpts; $('cur2').innerHTML = curOpts;
+  const sym = c => { try { return (new Intl.NumberFormat(undefined, { style: 'currency', currency: c }).formatToParts(0).find(x => x.type === 'currency') || {}).value || ''; } catch (e) { return ''; } };
+  $('curTop').innerHTML = [...CURS].sort().map(c => { const y = sym(c); return `<option value="${c}" title="${esc(curName(c))}">${c}${y && y !== c ? ' ' + esc(y) : ''}</option>`; }).join('');
   $('exp').innerHTML = EXPERIENCES.map(([k, n]) => `<button type="button" data-e="${k}" aria-pressed="false">${esc(n)}</button>`).join('');
 }
 function fillOA() {
@@ -189,7 +191,7 @@ function syncForm() {
   syncParty();
   if (!st.cur) st.cur = CURBY[st.oc] || 'EUR';
   for (const k of ['trip', 'd1', 'd2', 'cab', 'cur', 'maxh', 'sort']) $(k).value = st[k];
-  $('cur2').value = st.cur; if (passports.length) fillNat();
+  $('cur2').value = st.cur; $('curTop').value = st.cur; if (passports.length) fillNat();
   $('pax').value = st.adults; $('bags').value = st.bags; $('bud').value = st.bud;
   $('nonstop').checked = !!st.nonstop; $('seats').checked = !!st.seats;
   $('oc').value = st.oc;
@@ -965,6 +967,26 @@ if (!reduced() && 'IntersectionObserver' in window) {
   for (const el of document.querySelectorAll('.reveal')) io.observe(el);
 } else for (const el of document.querySelectorAll('.reveal')) el.classList.add('in');
 
+// ---------------- Language ----------------
+// The site is written in English. Other languages open the same page through Google's website
+// translation (machine translation); choosing English returns to the original site.
+const LANGS = [['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['fr', 'Français'], ['it', 'Italiano'], ['nl', 'Nederlands'], ['pl', 'Polski'], ['pt', 'Português'], ['tr', 'Türkçe'], ['ar', 'العربية'], ['hi', 'हिन्दी'], ['zh-CN', '中文'], ['ja', '日本語']];
+const SITE = 'https://holidayflightfinder.com', TR_HOST = 'holidayflightfinder-com.translate.goog';
+const curLang = () => (location.hostname === TR_HOST && new URLSearchParams(location.search).get('_x_tr_tl')) || 'en';
+(function fillLang() {
+  const cur = curLang();
+  $('lang').innerHTML = LANGS.map(([c, n]) => `<option value="${c}" lang="${c}">${esc(n)}${c !== 'en' ? ' (machine translated)' : ''}</option>`).join('');
+  $('lang').value = LANGS.some(l => l[0] === cur) ? cur : 'en';
+  $('lang').onchange = e => {
+    const to = e.target.value, q = new URLSearchParams(location.search);
+    for (const k of [...q.keys()]) if (k.startsWith('_x_tr_')) q.delete(k);
+    const path = location.pathname + (q.toString() ? '?' + q : '');
+    if (to === 'en') { location.href = SITE + path; return; }
+    q.set('_x_tr_sl', 'en'); q.set('_x_tr_tl', to); q.set('_x_tr_hl', to);
+    location.href = `https://${TR_HOST}${location.pathname}?${q}`;
+  };
+})();
+
 // ---------------- Events ----------------
 for (const b of document.querySelectorAll('.entry-btn')) b.onclick = () => { st.mode = b.dataset.mode; if (st.mode === 'direct') st.exp = st.exp; render(); showStep(1, true); };
 $('prog').onclick = e => { const b = e.target.closest('button[data-go]'); if (b) showStep(+b.dataset.go, true); };
@@ -988,7 +1010,7 @@ $('addKid').onclick = () => { st.kids = [...st.kids, { age: 6, seat: true }]; re
 $('kids').onchange = e => { const s = e.target.closest('select[data-k]'); if (!s) return; const i = +s.dataset.k; if (s.dataset.f === 'age') { st.kids[i].age = +s.value; st.kids[i].seat = st.kids[i].age >= 2 ? true : false; } else st.kids[i].seat = s.value === '1'; render(); };
 $('kids').onclick = e => { const b = e.target.closest('button[data-rm]'); if (!b) return; st.kids = st.kids.filter((_, i) => i !== +b.dataset.rm); render(); $('addKid').focus(); };
 $('bud').oninput = e => { st.bud = e.target.value; save(); renderPass(); renderResults(); };
-$('cur').onchange = $('cur2').onchange = e => { st.cur = e.target.value; st.curSet = true; render(); };
+$('cur').onchange = $('cur2').onchange = $('curTop').onchange = e => { st.cur = e.target.value; st.curSet = true; render(); };
 for (const b of document.querySelectorAll('[data-scope]')) b.onclick = () => { st.scope = b.dataset.scope; render(); };
 $('prio').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; st.prio = b.dataset.p; st.sort = b.dataset.p; render(); };
 $('bags').onchange = e => { st.bags = +e.target.value; render(); };
