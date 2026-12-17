@@ -14,11 +14,16 @@ const safe = u => { try { const x = new URL(u); return x.protocol === 'https:' &
 for (const el of document.querySelectorAll('[data-live]')) {
   const origins = (el.dataset.origins || el.dataset.origin || 'FRA').split(',').filter(c => D.byCode[c]);
   const start = +(el.dataset.start || 3), len = +(el.dataset.len || 7);
+  const ME = ['AE', 'QA', 'SA', 'OM', 'KW', 'BH', 'JO', 'IL', 'LB', 'IQ', 'IR', 'YE'];
+  const REG = [['EU', 'Europe'], ['ME', 'Middle East'], ['AS', 'Asia'], ['AF', 'Africa'], ['AM', 'The Americas'], ['OC', 'Australia & New Zealand']];
+  const reg = a => ME.includes(a.iso) ? 'ME' : (a.cont === 'NA' || a.cont === 'SA') ? 'AM' : a.cont;
+  const opt = c => `<option value="${c}">${esc(D.byCode[c].city)} (${c})</option>`;
   const sel = origins.length > 1
-    ? `<label>Flying from <select>${origins.map(c => `<option value="${c}">${esc(D.byCode[c].city)} (${c})</option>`).join('')}</select></label>` : '';
+    ? `<label>Flying from <select>${REG.map(([r, n]) => { const l = origins.filter(c => reg(D.byCode[c]) === r); return l.length ? `<optgroup label="${n}">${l.map(opt).join('')}</optgroup>` : ''; }).join('')}</select></label>` : '';
   el.innerHTML = `${sel}<div class="res" aria-live="polite"></div>`;
   const res = el.querySelector('.res'), s = el.querySelector('select');
-  if (s) { try { const saved = localStorage.getItem('ff-live-origin'); if (saved && origins.includes(saved)) s.value = saved; } catch (e) {} }
+  let saved = null;
+  if (s) { try { saved = localStorage.getItem('ff-live-origin'); if (saved && origins.includes(saved)) s.value = saved; else saved = null; } catch (e) {} }
   const load = async () => {
     const o = s ? s.value : origins[0], a = D.byCode[o], cur = (D.CURBY[a.iso] || 'EUR');
     if (s) try { localStorage.setItem('ff-live-origin', o); } catch (e) {}
@@ -46,6 +51,12 @@ for (const el of document.querySelectorAll('[data-live]')) {
     }
   };
   if (s) s.onchange = load;
-  load();
+  // First visit to a page with many airports: start from the one nearest the visitor (rough location from the price helper).
+  if (s && !saved && el.hasAttribute('data-nearest') && API) {
+    const km = (w, b) => { const r = Math.PI / 180, x = Math.sin((b.la - w.lat) * r / 2) ** 2 + Math.cos(w.lat * r) * Math.cos(b.la * r) * Math.sin((b.lo - w.lon) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+    fetch(API + '/where').then(r => r.ok ? r.json() : null).then(w => {
+      if (w && isFinite(w.lat) && isFinite(w.lon)) { const best = origins.slice().sort((x, y) => km(w, D.byCode[x]) - km(w, D.byCode[y]))[0]; if (best) s.value = best; }
+    }).catch(() => {}).finally(load);
+  } else load();
 }
 })();

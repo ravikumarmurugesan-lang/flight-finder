@@ -20,7 +20,20 @@ const pageOf = a => `/destinations/${K.slug(a.city)}.html`;
 const slugs = new Set(); for (const a of dests) { const s = K.slug(a.city); if (slugs.has(s)) throw new Error('duplicate slug ' + s); slugs.add(s); }
 const TAG = { b: 'Beach', s: 'Sightseeing', c: 'City break', n: 'Nature', p: 'Theme parks', w: 'Snow & winter' };
 const FLAG = { k: 'Kids love it', i: 'Indoors', d: 'Full day', e: 'Evening', o: 'Warm weather only', a: 'Best for adults' };
-const HUBS = ['FRA', 'MUC', 'BER', 'DUS', 'HAM', 'LHR', 'MAN', 'DUB', 'AMS', 'CDG', 'BRU', 'ZRH', 'VIE', 'CPH', 'MAD', 'BCN', 'FCO', 'MXP', 'LIS', 'WAW', 'PRG', 'STR', 'CGN'];
+// Departure airports with a "Cheap flights from" page, worldwide. Each must exist in js/data.js.
+const HUBS = ('FRA MUC BER DUS HAM STR CGN LHR MAN EDI DUB AMS CDG NCE LYS BRU ZRH GVA VIE CPH OSL ARN HEL MAD BCN AGP LIS OPO FCO MXP NAP VCE ATH IST WAW KRK PRG BUD ' +
+  'DXB AUH DOH RUH JED MCT ' +
+  'DEL BOM BLR MAA HYD CCU COK GOI KHI LHE DAC CMB KTM SIN KUL BKK HKG HND ICN PEK PVG CAN TPE MNL CGK DPS SGN HAN ' +
+  'CAI CMN RAK LOS ACC ADD NBO JNB CPT ' +
+  'JFK LAX ORD ATL DFW MIA SFO YYZ YVR MEX GRU EZE BOG LIM SCL ' +
+  'SYD MEL BNE PER AKL').split(' ');
+for (const o of HUBS) if (!D.byCode[o]) throw new Error('hub not in data: ' + o);
+const MIDEAST = new Set(['AE', 'QA', 'SA', 'OM', 'KW', 'BH', 'JO', 'IL', 'LB', 'IQ', 'IR', 'YE']);
+const REGIONS = [['EU', 'Europe'], ['ME', 'Middle East'], ['AS', 'Asia'], ['AF', 'Africa'], ['AM', 'The Americas'], ['OC', 'Australia & New Zealand']];
+const regionOf = a => MIDEAST.has(a.iso) ? 'ME' : (a.cont === 'NA' || a.cont === 'SA') ? 'AM' : a.cont;
+const fromPage = o => `/cheap-flights-from/${K.slug(D.byCode[o].city)}.html`;
+const hubLinks = list => `<ul class="links">${list.map(o => `<li><a href="${fromPage(o)}">${esc(D.byCode[o].city)} (${o})</a></li>`).join('')}</ul>`;
+const hubsByRegion = () => REGIONS.map(([r, n]) => { const l = HUBS.filter(o => regionOf(D.byCode[o]) === r); return l.length ? `<h3>${n}</h3>${hubLinks(l)}` : ''; }).join('');
 const hi = (a, m) => D.CLIM[a.c].hi[m];
 const wet = (a, m) => D.CLIM[a.c].wet.includes(m + 1);
 const beachOk = (a, m) => a.tags.includes('b') && hi(a, m) >= 24 && !wet(a, m);
@@ -37,7 +50,7 @@ const ranges = ok => { // [true,false,...] -> "May–Oct" style text
 };
 const nextDate = m => { const now = new Date(), y = now.getUTCMonth() > m ? now.getUTCFullYear() + 1 : now.getUTCFullYear(); return `${y}-${String(m + 1).padStart(2, '0')}-10`; };
 
-const NAV = `<nav class="top"><a class="brand" href="/">Holiday Flight Finder</a><a href="/last-minute-flights.html">Last-minute</a><a href="/when/">Where's warm</a><a href="/destinations/">Destinations</a><a href="/best-flight-fares.html">Best fares guide</a></nav>`;
+const NAV = `<nav class="top"><a class="brand" href="/">Holiday Flight Finder</a><a href="/last-minute-flights.html">Last-minute</a><a href="/when/">Where's warm</a><a href="/destinations/">Destinations</a><a href="/cheap-flights-from/">From your airport</a><a href="/best-flight-fares.html">Best fares guide</a></nav>`;
 function page({ path, title, desc, h1, lead, crumbs = [], body, ld = [], scripts = '' }) {
   const url = SITE + path;
   const bc = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ name: 'Home', path: '/' }, ...crumbs].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: SITE + c.path })) };
@@ -178,15 +191,24 @@ for (const o of HUBS) {
     path: p, title: `Cheap flights from ${a.city} (${o}): lowest fares now & where to go | Holiday Flight Finder`,
     desc: `The lowest recent fares from ${a.city} ${o} for the next few weeks, plus where's warm each month and how long the flights take. Compare booking sites and plan your days.`,
     h1: `Cheap flights from ${a.city}`, lead: `Recent lowest fares from ${esc(a.city)} (${o}) for trips starting in the next few days, and sunny ideas for every month.`,
-    crumbs: [{ name: 'Cheap flights from', path: '/last-minute-flights.html' }, { name: a.city, path: p }],
+    crumbs: [{ name: 'Cheap flights from', path: '/cheap-flights-from/' }, { name: a.city, path: p }],
     body: `<div class="live" data-live data-origin="${o}" data-start="3" data-len="7"><p class="note">Loading recent fares… (needs JavaScript)</p></div>
 <div class="cta"><a class="btn go" href="/?from=${o}">Search all destinations from ${esc(a.city)}</a></div>
 <h2>Nearest beach weather from ${esc(a.city)}, month by month</h2>
 <div class="tbl"><table><thead><tr><th>Month</th><th>Closest places with beach weather</th></tr></thead><tbody>${MONTHS.map((M, m) => `<tr><td><a href="/when/${msl(m)}.html">${M}</a></td><td>${pick(m).map(x => `<a href="${pageOf(x)}">${esc(x.city)}</a> ${hi(x, m)}°C, ~${flight(o, x)}`).join(' · ') || '—'}</td></tr>`).join('')}</tbody></table></div>
-<p class="note">Flight times are distance estimates for a nonstop flight. <a href="/best-flight-fares.html">How to find the best fare for a family</a>.</p>`,
+<p class="note">Flight times are distance estimates for a nonstop flight. <a href="/best-flight-fares.html">How to find the best fare for a family</a>.</p>
+<h2>Other airports near ${esc(a.city)}</h2>${hubLinks(HUBS.filter(x => x !== o).sort((x, y) => K.km(a, D.byCode[x]) - K.km(a, D.byCode[y])).slice(0, 6))}
+<p><a href="/cheap-flights-from/">All departure airports worldwide</a></p>`,
     scripts: liveScripts
   }), '0.8');
 }
+write('/cheap-flights-from/', page({
+  path: '/cheap-flights-from/', title: 'Cheap flights from your airport: Europe, Middle East, Asia, Africa, Americas | Holiday Flight Finder',
+  desc: `Lowest recent fares and holiday ideas from ${HUBS.length} airports worldwide, in your local currency: Europe, the Middle East, Asia, Africa, the Americas and Australia.`,
+  h1: 'Cheap flights from your airport', lead: `Pick your airport to see the lowest recent fares from it, in your local currency, and where's warm each month. ${HUBS.length} airports worldwide.`,
+  crumbs: [{ name: 'Cheap flights from', path: '/cheap-flights-from/' }],
+  body: hubsByRegion() + `<div class="cta"><a class="btn go" href="/">Or search from any airport</a></div>`
+}), '0.9');
 
 // ---------- Last-minute ----------
 write('/last-minute-flights.html', page({
@@ -199,7 +221,7 @@ write('/last-minute-flights.html', page({
     ['How do I find the cheapest last-minute destination?', 'Start from your airport and compare destinations rather than one route: the list on this page shows the lowest recent fares for trips starting in the next few days. Then check the real price for your whole party, bags included, on the booking site.'],
     ['Are these prices guaranteed?', 'No. They are indicative fares for one adult that other travellers found recently. Always confirm the final price, including bags and seats, before you book.']
   ].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }],
-  body: `<div class="live" data-live data-origins="${HUBS.join(',')}" data-start="2" data-len="7"><p class="note">Loading recent fares… (needs JavaScript)</p></div>
+  body: `<div class="live" data-live data-origins="${HUBS.join(',')}" data-nearest data-start="2" data-len="7"><p class="note">Loading recent fares… (needs JavaScript)</p></div>
 <h2>Where's warm right now</h2><p><a href="/when/${msl(new Date().getUTCMonth())}.html">This month</a> · <a href="/when/${msl((new Date().getUTCMonth() + 1) % 12)}.html">Next month</a> · <a href="/when/">All months</a></p>
 <h2>Tips for last-minute family trips</h2>
 <ul class="acts"><li><b>Be flexible on the place, not just the date.</b> Comparing several destinations from your airport finds better fares than waiting for one route to drop.</li>
@@ -207,7 +229,7 @@ write('/last-minute-flights.html', page({
 <li><b>Price the whole party.</b> A cheap fare for one adult can look very different once children's seats, checked bags and seats together are added.</li>
 <li><b>Look at the weather for the month.</b> “Beach” in winter in southern Europe often means 17–19°C: fine for walks, too cool for most children to swim.</li>
 <li><b>Book soon once you've decided.</b> Last-minute fares change by the hour.</li></ul>
-<h2>Cheap flights from your airport</h2><ul class="links">${HUBS.map(o => `<li><a href="/cheap-flights-from/${K.slug(D.byCode[o].city)}.html">${esc(D.byCode[o].city)} (${o})</a></li>`).join('')}</ul>`,
+<h2>Cheap flights from your airport</h2>${hubsByRegion()}`,
   scripts: liveScripts
 }), '0.9');
 
