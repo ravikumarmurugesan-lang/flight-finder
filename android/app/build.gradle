@@ -1,0 +1,68 @@
+// Holiday Flight Finder for Android: a Trusted Web Activity that opens https://holidayflightfinder.com
+// full screen. The website is the app, so site updates reach the app without a new release.
+plugins { id 'com.android.application' }
+
+def host = 'holidayflightfinder.com'
+
+android {
+    namespace 'com.holidayflightfinder.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.holidayflightfinder.app'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+
+        manifestPlaceholders = [
+            hostName: host,
+            defaultUrl: "https://${host}/?source=android",
+            launcherName: 'Flight Finder',
+            assetStatements: '[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "web", "site": "https://' + host + '" } }]'
+        ]
+        resValue 'color', 'colorPrimary', '#0B3D52'
+        resValue 'color', 'navigationColor', '#F8F3EA'
+        resValue 'color', 'backgroundColor', '#F8F3EA'
+    }
+
+    // Release signing comes from environment variables (GitHub Actions secrets), never from the repo.
+    signingConfigs {
+        release {
+            def ks = System.getenv('ANDROID_KEYSTORE_PATH')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'upload'
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+        // Shared, public test key so test builds have a stable fingerprint (listed in assetlinks.json).
+        // Never used for Play releases.
+        test {
+            storeFile file('test-signing.jks')
+            storePassword 'android'
+            keyAlias 'test'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('ANDROID_KEYSTORE_PATH')) signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.test
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

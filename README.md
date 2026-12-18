@@ -130,6 +130,12 @@ Legal pages: [privacy.html](privacy.html) and [affiliate-disclosure.html](affili
 
 `price-helper/src/live.js` serves `/live?origin=LGW&dest=LIS&d1=…&d2=…&adults=2&ages=4,7&cabin=economy`. It asks the airlines through [Duffel](https://duffel.com) for a priced total for the exact party (children's ages, taxes, included bags, refund and change rules) and returns the cheapest few plus the cheapest nonstop and the fastest. The Trip view shows it only when the visitor clicks "Check live price now", because each call is a real airline search (Duffel includes 1,500 searches per booking and charges for searches beyond that; with no bookings, 1,500 a month). Answers are cached 15 minutes per trip; only the site's origin may call, 10 times an hour per visitor. Until the `DUFFEL_TOKEN` Worker secret is set, `/live` answers 503 and the panel stays hidden. Travelpayouts still powers discovery and "where can we go" ideas.
 
+## Installable app and Android
+
+- The site is an installable web app: `site.webmanifest` (maskable icons, shortcuts, screenshots) and `sw.js` (pages network-first with an offline fallback; same-site files cached; the price helper and other sites never intercepted). `sw.js` is registered with the same `?v=` as `app.js`, so a version bump replaces the cache.
+- `android/` is a Trusted Web Activity (Google's androidbrowserhelper) that opens the site full screen as the Android app `com.holidayflightfinder.app`. Build locally with `cd android && ./gradlew assembleDebug` (needs JDK 17 and the Android SDK), or run the **Build Android app** GitHub Action: it always produces a test APK, and a signed Play bundle once the `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets are set.
+- Test builds are signed with the public `android/app/test-signing.jks`, which is deliberately **not** trusted in `/.well-known/assetlinks.json`, so they show a small address bar. Add the Play app-signing SHA-256 fingerprint (Play Console → Test and release → App integrity) to `assetlinks.json` to open the store app full screen.
+
 ## Claude connector (MCP)
 
 `price-helper/src/mcp.js` serves a remote MCP server at `https://holidayflightfinder-prices.ravikumarmurugesan.workers.dev/mcp` (Streamable HTTP, stateless JSON, no login). Six read-only tools reuse the site's own logic (`js/core.js`, `js/data.js`, `js/places.js`) and the price helper's 10-minute fare cache:

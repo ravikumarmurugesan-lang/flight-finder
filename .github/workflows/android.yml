@@ -1,0 +1,50 @@
+# Builds the Android app (a Trusted Web Activity around holidayflightfinder.com).
+# Always: a test APK you can install on a phone (signed with the public test key in android/app).
+# With the signing secrets set: a release app bundle (.aab) ready to upload to Google Play.
+#   ANDROID_UPLOAD_KEYSTORE_B64  base64 of the upload keystore (.jks)
+#   ANDROID_KEYSTORE_PASSWORD    its password
+#   ANDROID_KEY_ALIAS            key alias (default: upload)
+#   ANDROID_KEY_PASSWORD         key password (default: the keystore password)
+name: Build Android app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Test APK
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: holiday-flight-finder-test-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Release bundle (only when signing secrets are set)
+        env:
+          KS_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "No signing secrets yet: skipping the Play bundle."; exit 0; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" ./gradlew --no-daemon bundleRelease
+          rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('android/app/build/outputs/bundle/release/app-release.aab') != ''
+        with:
+          name: holiday-flight-finder-play-bundle
+          path: android/app/build/outputs/bundle/release/app-release.aab
