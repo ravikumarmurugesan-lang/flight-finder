@@ -1222,7 +1222,8 @@ function applyView() {
 window.goView = (v, t, fromHash) => {
   if (!VIEWS.includes(v)) v = 'search';
   if (t && TABS.includes(t)) tripTab = t;
-  const changed = v !== view; view = v; applyView();
+  const changed = v !== view, tabChanged = !!t && v === 'trip'; view = v; applyView();
+  if (changed || tabChanged) enterAnim(changed ? '[data-view="' + v + '"]:not(.v-off):not([hidden])' : '#offerS [data-tab="' + tripTab + '"]:not(.t-off), #planS[data-tab="' + tripTab + '"]:not(.t-off), #moreS[data-tab="' + tripTab + '"]:not(.t-off)');
   const h = '#' + v + (v === 'trip' && tripTab !== 'flights' ? '/' + tripTab : '');
   if (!fromHash && location.hash !== h) history.pushState(null, '', location.pathname + location.search + h);
   if (changed && fromHash) window.scrollTo({ top: 0, behavior: 'auto' });
@@ -1332,3 +1333,51 @@ let installEv = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; const b = document.getElementById('appInstall'); if (b) b.hidden = false; });
 addEventListener('appinstalled', () => { installEv = null; const b = document.getElementById('appInstall'); if (b) b.hidden = true; });
 document.getElementById('appInstall')?.addEventListener('click', async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice.catch(() => null); installEv = null; document.getElementById('appInstall').hidden = true; });
+
+// ---------------- Motion: view changes, cards revealed on scroll, prices counting up ----------------
+// Subtle and quick; nothing moves for people who asked their device for reduced motion.
+function noMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function enterAnim(sel) {
+  if (noMotion()) return;
+  for (const el of document.querySelectorAll(sel)) { el.classList.remove('v-enter'); void el.offsetWidth; el.classList.add('v-enter'); }
+}
+(() => {
+  if (noMotion() || !('IntersectionObserver' in window)) return;
+  document.documentElement.classList.add('motion');
+  const SEL = '.rcard, .dcard, .wstrip > *, .lfares, .stease, .wxdays li, .pday, .livebox, .tripmap, .wxnow, .ftab tbody tr, .entry > *, .around > *, .lcc > *, .needbox';
+  const seen = new Set();
+  const keyOf = el => { const par = el.parentElement; return (par ? (par.id || par.className) + ':' + [...par.children].indexOf(el) : '') + '|' + el.className.split(' ')[0] + '|' + (el.querySelector('h3, b, small') || el).textContent.trim().slice(0, 60); };
+  const io = new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); seen.add(e.target.dataset.rk); if (seen.size > 3000) seen.clear(); countUp(e.target); }
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+  const prep = root => {
+    const els = root.matches && root.matches(SEL) ? [root] : [...(root.querySelectorAll ? root.querySelectorAll(SEL) : [])];
+    let i = 0;
+    for (const el of els) {
+      if (el.classList.contains('rv')) continue;
+      const k = keyOf(el);
+      el.classList.add('rv');
+      if (seen.has(k)) { el.classList.add('in'); continue; } // same card re-rendered: no replay
+      el.dataset.rk = k;
+      el.style.setProperty('--rd', Math.min(i++, 6) * 55 + 'ms');
+      io.observe(el);
+    }
+  };
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) prep(n); }).observe(document.body, { childList: true, subtree: true });
+  prep(document.body);
+  // Prices count up the first time each one appears.
+  function countUp(root) {
+    for (const b of root.querySelectorAll('.pb b, .livebox td.p')) {
+      const tn = [...b.childNodes].find(n => n.nodeType === 3 && /\d/.test(n.nodeValue));
+      if (!tn) continue;
+      const txt = tn.nodeValue, m = /^(\D*)([\d.,\s\u00a0\u202f]+?)(\D*)$/.exec(txt.trim());
+      if (!m) continue;
+      const digits = m[2].replace(/\D/g, ''), target = +digits;
+      if (!target || digits.length > 7) continue;
+      const fmt = v => { const s = String(Math.round(v)).padStart(digits.length, ' ').trimStart(); let out = '', j = s.length - 1; for (let i = m[2].length - 1; i >= 0; i--) { const c = m[2][i]; if (/\d/.test(c)) { out = (j >= 0 ? s[j--] : '') + out; } else if (j >= 0) out = c + out; } return m[1] + out + m[3]; };
+      const t0 = performance.now(), dur = 650;
+      const step = now => { const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3); if (tn.isConnected) tn.nodeValue = p < 1 ? fmt(target * e) : txt; if (p < 1 && tn.isConnected) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }
+  }
+})();

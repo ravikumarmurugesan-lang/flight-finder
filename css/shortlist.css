@@ -384,3 +384,29 @@ body.needfrom #dstate,body.needfrom #short,body.needfrom #trendS,body.needfrom #
 code,pre{overflow-wrap:anywhere;white-space:pre-wrap}
 .route .rmsvg,.side .route .rmsvg,.rmsvg{width:100%;height:100%;max-height:none;margin:0;overflow:hidden}
 .route .rmstats{color:light-dark(#2b4a57,#cfe3ea);margin:0}
+
+/* ---------- Motion (only when the device allows it) ---------- */
+@media (prefers-reduced-motion:no-preference){
+  html.motion .rv{opacity:0;transform:translateY(16px) scale(.985);transition:opacity .5s ease var(--rd,0ms),transform .55s cubic-bezier(.2,.8,.2,1) var(--rd,0ms)}
+  html.motion .rv.in{opacity:1;transform:none}
+  html.motion tr.rv{transform:none}
+  .v-enter{animation:vEnter .32s cubic-bezier(.2,.8,.2,1)}
+  @keyframes vEnter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .btn{transition:transform .15s ease,box-shadow .2s ease,background-color .2s ease,filter .2s ease}
+  .btn:active{transform:scale(.97)}
+  @media (hover:hover){
+    .btn:hover{transform:translateY(-1px);filter:brightness(1.04);box-shadow:0 6px 16px #0b3d5222}
+    .rcard,.dcard,.wstrip>*{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease}
+    html.motion .rcard.rv.in:hover,html.motion .dcard.rv.in:hover,.wstrip>*:hover{transform:translateY(-3px);box-shadow:0 14px 30px #0b3d5226}
+  }
+  .wxdays li span[aria-hidden],.wxn{display:inline-block;animation:wxFloat 3.2s ease-in-out infinite alternate}
+  .wxdays li:nth-child(2n) span[aria-hidden]{animation-delay:-1.6s}
+  @keyframes wxFloat{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+  #views a[aria-current] span{display:inline-block;animation:tabPop .35s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes tabPop{0%{transform:scale(.7)}100%{transform:scale(1)}}
+  .tag.h,.badge{animation:badgeIn .5s cubic-bezier(.3,1.5,.5,1) both}
+  @keyframes badgeIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+  .ttabs [data-t]{transition:color .2s ease,box-shadow .25s ease}
+  .livebox .tag.h{animation:badgeIn .5s cubic-bezier(.3,1.5,.5,1) both,pulseTag 2.4s ease-in-out 1s 2}
+  @keyframes pulseTag{50%{box-shadow:0 0 0 6px light-dark(#e8603c22,#ff9a7633)}}
+}
