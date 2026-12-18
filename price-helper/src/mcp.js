@@ -231,7 +231,7 @@ async function getFares(args, env, h) {
   const title = a ? `Recent fares ${o.city} (${o.c}) → ${a.city} (${a.c})` : `Cheapest recent fares from ${o.city} (${o.c})`;
   const text = items.length
     ? [`${title}, ${fdate(t.d1)}${t.d2 ? ' – ' + fdate(t.d2) : ', one way'}${j.approx ? ' (none saved for the exact dates; these are within ' + (j.nearDays || 3) + ' days)' : ''}:`,
-      ...items.map(f => `- ${a ? '' : `**${f.destination}** (${f.to}): `}${fareLine({ price: f.price_per_adult, airlineName: f.airline, stops: f.stops, dep: f.depart, ret: f.return, foundAt: f.found_at }, cur)}${f.link ? ` [see fare](${f.link})` : ''}`),
+      ...items.map(f => `- ${a ? '' : f.destination === f.to ? `**${f.to}** (airport code): ` : `**${f.destination}** (${f.to}): `}${fareLine({ price: f.price_per_adult, airlineName: f.airline, stops: f.stops, dep: f.depart, ret: f.return, foundAt: f.found_at }, cur)}${f.link ? ` [see fare](${f.link})` : ''}`),
       '', BASIS, `Compare all booking sites: ${finder(o, a, t.d1, t.d2)}`].join('\n')
     : `No recent fares were saved for ${a ? 'this route' : 'this airport'} near these dates. That doesn't mean there are no flights: check live prices at ${finder(o, a, t.d1, t.d2)}`;
   return { text, data: { from: o.c, to: a ? a.c : null, depart: t.d1, return: t.d2 || null, currency: cur, approx: !!j.approx, basis: BASIS, fares: items } };
