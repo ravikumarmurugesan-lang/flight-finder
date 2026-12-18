@@ -351,3 +351,36 @@ body.needfrom #dstate,body.needfrom #short,body.needfrom #trendS,body.needfrom #
 .livebox h3{margin:0 0 6px;font-size:19px}
 .livebox td small{display:block}
 .qs.ok{background:light-dark(#d9f3e3,#1d4a31);color:light-dark(#11603a,#9ee7bd)}
+
+/* Route maps */
+.rmap{width:100%;height:130px;border-radius:12px;overflow:hidden;margin:2px 0}
+.rmap:empty{display:none}
+.tripmap:empty{display:none}
+.tripmap{margin:6px 0 14px}
+.tmwrap{height:230px;border-radius:16px;overflow:hidden;box-shadow:0 6px 20px #0b2a3a22}
+.rmsvg{width:100%;height:100%;display:block}
+.rmsea{fill:light-dark(#d8eef6,#0d2b38)}
+.rmland{fill:light-dark(#f3e7cf,#2d4a3e);stroke:light-dark(#e0cfa9,#3c5f50);stroke-width:.25}
+.rmarc{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.rmarc.track{stroke:light-dark(#1b7fa3,#6cc6e6);stroke-opacity:.35}
+.rmarc.main{stroke:light-dark(#e8603c,#ff9a76)}
+.rmarc.main.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:rmdraw 1.4s ease-out forwards}
+@keyframes rmdraw{to{stroke-dashoffset:0}}
+.rmarc.sub{stroke:light-dark(#1b7fa3,#6cc6e6);stroke-opacity:.22}
+.rmdot{stroke:#fff;stroke-width:.6}
+.rmdot.from{fill:light-dark(#1b7fa3,#6cc6e6)}
+.rmdot.to{fill:light-dark(#e8603c,#ff9a76)}
+.rmdot.sub{fill:light-dark(#e8603c,#ff9a76);fill-opacity:.8;stroke-width:.3}
+.rmplane path{stroke:light-dark(#0b3d52,#fff);fill:none;stroke-linecap:round}
+.rmlab{font-weight:800;text-anchor:middle;fill:light-dark(#0b3d52,#fff);paint-order:stroke;stroke:light-dark(#fff,#0d2b38);stroke-width:.35em;stroke-linejoin:round;font-family:inherit}
+.rmstats{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0 0;font-size:13px;align-items:center}
+.rmstats:empty{display:none}
+.rmstats span{white-space:nowrap}
+.rmstats .rmends{font-size:15px;white-space:normal;margin-right:auto}
+@media (max-width:700px){.tmwrap{height:170px}.rmap{height:120px}}
+@media (min-width:1600px){.tmwrap{height:280px}}
+@media (prefers-reduced-motion:reduce){.rmarc.main.draw{animation:none;stroke-dashoffset:0}}
+/* Long addresses and code never push the page sideways */
+code,pre{overflow-wrap:anywhere;white-space:pre-wrap}
+.route .rmsvg,.side .route .rmsvg,.rmsvg{width:100%;height:100%;max-height:none;margin:0;overflow:hidden}
+.route .rmstats{color:light-dark(#2b4a57,#cfe3ea);margin:0}

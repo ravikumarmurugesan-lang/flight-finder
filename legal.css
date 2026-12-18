@@ -12,3 +12,4 @@ a{color:var(--sky)}
 .upd{color:var(--mut);font-size:15px}
 footer{border-top:1.5px solid var(--line);padding-top:16px;margin-top:40px;font-size:15px;color:var(--mut)}
 footer a{margin-inline-end:16px}
+code,pre{overflow-wrap:anywhere;white-space:pre-wrap}

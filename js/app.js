@@ -255,6 +255,86 @@ function showStep(n, focus) {
   if (focus) document.querySelector(`.step[data-s="${step}"] legend`)?.focus();
 }
 
+// ---------------- Route map: the real great-circle route on a world map, zoomed to fit ----------------
+// Land comes from img/world.svg (equirectangular, 1000×389, latitude 80°N to 60°S), loaded once and
+// reused through <use>, so every map is small and takes the theme colours.
+const RM = { W: 1000, H: 389, TOP: 80, BOT: -60 };
+const rmX = lo => (lo + 180) / 360 * RM.W, rmY = la => (RM.TOP - Math.max(RM.BOT, Math.min(RM.TOP, la))) / (RM.TOP - RM.BOT) * RM.H;
+let landState = '';
+function loadLand(then) {
+  if (landState === 'ok') return then && then();
+  if (landState) return;
+  landState = 'loading';
+  const v = (document.querySelector('script[src*="app.js"]')?.src.split('?')[1]) || '';
+  fetch('img/world.svg' + (v ? '?' + v : '')).then(r => r.text()).then(t => {
+    const d = (t.match(/ d="([^"]+)"/g) || []).map(x => x.slice(4, -1)).join(' ');
+    if (!d) throw new Error('no land');
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('aria-hidden', 'true'); s.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    s.innerHTML = `<defs><path id="rmLand" d="${d}"/></defs>`;
+    document.body.appendChild(s); landState = 'ok'; refreshMaps();
+  }).catch(() => { landState = 'error'; });
+}
+// Points along the great circle from a to b, longitudes unwrapped so the line never jumps across the map.
+function gcPoints(a, b, n = 48) {
+  const r = Math.PI / 180, v = p => [Math.cos(p.la * r) * Math.cos(p.lo * r), Math.cos(p.la * r) * Math.sin(p.lo * r), Math.sin(p.la * r)];
+  const A = v(a), B = v(b), dot = Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2])), w = Math.acos(dot);
+  const out = []; let prev = a.lo;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, s1 = w ? Math.sin((1 - t) * w) / Math.sin(w) : 1 - t, s2 = w ? Math.sin(t * w) / Math.sin(w) : t;
+    const x = s1 * A[0] + s2 * B[0], y = s1 * A[1] + s2 * B[1], z = s1 * A[2] + s2 * B[2];
+    let lo = Math.atan2(y, x) / r; const la = Math.atan2(z, Math.hypot(x, y)) / r;
+    while (lo - prev > 180) lo -= 360; while (lo - prev < -180) lo += 360; prev = lo;
+    out.push([rmX(lo), rmY(la)]);
+  }
+  return out;
+}
+const rmPath = pts => 'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L');
+// o: origin airport; dests: [{ a, main }]; aspect: width/height of the drawing.
+function routeMapSvg(o, dests, { aspect = 2.2, labels = true, note = '', px = 400 } = {}) {
+  if (!o) return '';
+  const main = dests.find(d => d.main), routes = dests.map(d => ({ ...d, pts: gcPoints(o, d.a, d.main ? 64 : 24) }));
+  const all = [[rmX(o.lo), rmY(o.la)], ...routes.flatMap(r => r.pts)];
+  let x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), y0 = Math.min(...all.map(p => p[1])), y1 = Math.max(...all.map(p => p[1]));
+  const pad = Math.max(14, (x1 - x0) * 0.12, (y1 - y0) * 0.18); x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  let w = Math.max(70, x1 - x0), h = Math.max(70 / aspect, y1 - y0);
+  if (w / h < aspect) w = h * aspect; else h = w / aspect;
+  const cx = (x0 + x1) / 2, cy = Math.min(RM.H - h / 2 + 30, Math.max(h / 2 - 30, (y0 + y1) / 2));
+  const k = w / Math.max(200, px); // k: map units per screen pixel
+  const topY = Math.min(...all.map(p => p[1])) - 26 * k, botY = Math.max(...all.map(p => p[1])) + 10 * k;
+  let vy = cy - h / 2; if (topY < vy) vy = topY; else if (botY > vy + h) vy = Math.max(topY, botY - h);
+  const vb = [cx - w / 2, vy, w, h];
+  const land = landState === 'ok' ? [-1, 0, 1].map(i => `<use href="#rmLand" x="${i * RM.W}"/>`).join('') : '';
+  const motion = !reduced();
+  const lab = (x, y, t, cls) => `<text class="${cls}" x="${x.toFixed(1)}" y="${(y - 9 * k).toFixed(1)}" font-size="${(13 * k).toFixed(2)}">${esc(t)}</text>`;
+  const minor = routes.filter(r => !r.main).map(r => { const e = r.pts[r.pts.length - 1];
+    return `<path class="rmarc sub" d="${rmPath(r.pts)}" stroke-width="${(1.2 * k).toFixed(2)}"/><circle class="rmdot sub" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="${(3 * k).toFixed(2)}"><title>${esc(r.a.city)}</title></circle>`; }).join('');
+  let big = '';
+  if (main) {
+    const r = routes.find(x => x.main), d = rmPath(r.pts), e = r.pts[r.pts.length - 1];
+    big = `<path class="rmarc track" d="${d}" stroke-width="${(2.4 * k).toFixed(2)}" stroke-dasharray="${(5 * k).toFixed(2)} ${(5 * k).toFixed(2)}"/>
+      <path class="rmarc main${motion ? ' draw' : ''}" d="${d}" pathLength="1" stroke-width="${(3 * k).toFixed(2)}"/>
+      <circle class="rmdot to" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="${(6 * k).toFixed(2)}"/>
+      ${motion ? `<g class="rmplane"><path d="M${-9 * k},0 L${9 * k},0 M${2 * k},0 L${-4 * k},${-7 * k} M${2 * k},0 L${-4 * k},${7 * k} M${-7 * k},0 L${-10 * k},${-4 * k} M${-7 * k},0 L${-10 * k},${4 * k}" stroke-width="${(2.6 * k).toFixed(2)}"/><animateMotion dur="5s" repeatCount="indefinite" rotate="auto" path="${d}"/></g>` : ''}
+      ${labels ? lab(e[0], e[1], main.label || main.a.c, 'rmlab to') : ''}`;
+  }
+  const ox = rmX(o.lo), oy = rmY(o.la);
+  return `<svg class="rmsvg" viewBox="${vb.map(n => n.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(main ? `Map of the route from ${o.city} to ${main.a.city}` : `Map of destinations from ${o.city}`)}">
+    <rect class="rmsea" x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}"/><g class="rmland">${land}</g>${minor}${big}
+    <circle class="rmdot from" cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="${(6 * k).toFixed(2)}"/>${labels ? lab(ox, oy, o.c, 'rmlab from') : ''}</svg>${note}`;
+}
+const fitAspect = (el, hpx) => Math.max(1.2, Math.min(9, (el.clientWidth || 360) / hpx));
+const kmText = d => { const k = Math.round(d / 10) * 10; return k.toLocaleString() + ' km' + (['USD', 'GBP'].includes(st.cur) ? ' (' + (Math.round(d * 0.621371 / 10) * 10).toLocaleString() + ' mi)' : ''); };
+function routeStats(o, a, durMin) {
+  const d = K.km(o, a), t = durMin || K.estMinutes(d), w = wxCache[a.c];
+  return [`<span>📏 ${esc(kmText(d))}</span>`, `<span>⏱ ${durMin ? K.fmtDur(t) + ' flight' : 'about ' + K.fmtDur(t) + ' if nonstop'}</span>`,
+    w && w.state === 'ok' && w.now && w.now.tempC != null ? `<span>${esc(w.now.icon || '🌡')} ${Math.round(w.now.tempC)}°C in ${esc(a.city)} now</span>` : ''].join('');
+}
+const mapsToRefresh = new Set();
+let rmResize = 0;
+window.addEventListener('resize', () => { clearTimeout(rmResize); rmResize = setTimeout(refreshMaps, 200); });
+function refreshMaps() { for (const f of mapsToRefresh) f(); }
+
 // ---------------- Boarding-pass summary ----------------
 const longDate = s => { const d = new Date(s + 'T00:00'); return [d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }), d.getFullYear()]; };
 function renderPass() {
@@ -271,6 +351,22 @@ function renderPass() {
   $('sWho').title = K.partyText(party);
   const bm = budgetMinor(); $('sBud').textContent = bm ? K.fmtMinor(bm, st.cur) + (st.scope === 'holiday' ? ' holiday' : ' flights') : 'Not set';
   $('sBags').textContent = st.bags;
+  renderRouteCard();
+}
+function renderRouteCard() {
+  const el = $('rMap'), stats = $('rStats'), o = origin(); if (!el) return;
+  if (needFrom || !o) { el.innerHTML = ''; stats.innerHTML = ''; return; }
+  loadLand(); mapsToRefresh.add(renderRouteCard);
+  const asp = fitAspect(el, innerWidth < 700 ? 120 : 130);
+  if (st.mode === 'direct' && byCode[st.xa]) {
+    const a = byCode[st.xa];
+    el.innerHTML = routeMapSvg(o, [{ a, main: true }], { aspect: asp, px: el.clientWidth });
+    stats.innerHTML = routeStats(o, a);
+  } else {
+    const seen = new Set(), pool = destPool().filter(a => !seen.has(a.city) && seen.add(a.city)).slice(0, 240);
+    el.innerHTML = routeMapSvg(o, pool.map(a => ({ a })), { aspect: asp, px: el.clientWidth });
+    stats.innerHTML = `<span>📍 ${pool.length} destination${pool.length === 1 ? '' : 's'} to compare</span>`;
+  }
 }
 
 // ---------------- Candidates and ranking ----------------
@@ -558,10 +654,18 @@ async function loadWx(code) {
     if (!r.ok) throw new Error(r.status);
     wxCache[code] = { state: 'ok', ...(await r.json()) };
   } catch (e) { wxCache[code] = { state: 'error' }; }
-  if (offDest === code) renderWx(byCode[code]);
+  if (offDest === code) { renderWx(byCode[code]); renderTripMap(); }
   if (planDest === code && !$('planS').hidden) renderPlan();
 }
 const wxFor = (code, date) => { const w = wxCache[code]; return w && w.state === 'ok' ? (w.days || []).find(d => d.date === date) || null : null; };
+function renderTripMap() {
+  const el = $('tripMap'), o = origin(), a = byCode[offDest]; if (!el) return;
+  if (!o || !a) { el.innerHTML = ''; return; }
+  loadLand(); mapsToRefresh.add(renderTripMap);
+  const off = offState && offState.offers && offState.offers.length ? K.bySource(offState.offers)[0] : null;
+  el.innerHTML = `<div class="tmwrap">${routeMapSvg(o, [{ a, main: true, label: a.c }], { aspect: fitAspect(el, innerWidth < 700 ? 170 : innerWidth >= 1600 ? 280 : 230), px: el.clientWidth })}</div>
+    <p class="rmstats"><span class="rmends"><b>${esc(o.city)}</b> → <b>${esc(a.city)}</b>, ${esc(a.country)}</span>${routeStats(o, a, off && off.stops === 0 ? off.durMin : null)}</p>`;
+}
 function renderWx(a) {
   const el = $('wxNow'); if (!el) return;
   const w = wxCache[a.c];
@@ -626,7 +730,7 @@ function renderLive(a) {
 function renderOffers() {
   if (!offDest) return;
   const a = byCode[offDest], r = routeTo(a), t = tripObj(), p = offerProvider();
-  renderLcc(a, r, t); renderAround($('around'), a); renderWx(a); renderLive(a);
+  renderLcc(a, r, t); renderAround($('around'), a); renderWx(a); renderLive(a); renderTripMap();
   $('offH').textContent = `Flight offers: ${origin().city} → ${a.city}`;
   $('offPlan').dataset.plan = a.c; $('offPlan').textContent = `Plan the days in ${a.city}`;
   renderEntry(a);
