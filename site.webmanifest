@@ -1,13 +1,31 @@
 {
+  "id": "/",
   "name": "Holiday Flight Finder",
   "short_name": "Flight Finder",
-  "start_url": "/",
+  "description": "Family holiday flights: cheapest recent fares from your airport, live prices for your whole family, visas, weather and a day-by-day plan.",
+  "start_url": "/?source=app",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#0b1a3a",
-  "theme_color": "#1557d6",
+  "orientation": "any",
+  "background_color": "#f8f3ea",
+  "theme_color": "#0b3d52",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["travel"],
   "icons": [
-    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/img/logo.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Last-minute flights", "url": "/last-minute-flights.html?source=app", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Where's warm", "url": "/?source=app#explore", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "My trip", "url": "/?source=app#trip", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "/img/shot-phone-1.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Your shortlist with fares and visas" },
+    { "src": "/img/shot-phone-2.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Your trip: route, weather and offers" },
+    { "src": "/img/shot-wide-1.png", "sizes": "2560x1600", "type": "image/png", "form_factor": "wide", "label": "Compare destinations for the family" }
   ]
 }

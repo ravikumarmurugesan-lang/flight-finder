@@ -1320,3 +1320,15 @@ if (onSite) {
   $('ccOpen').onclick = () => { $('cc').hidden = false; $('ccYes').focus(); };
 }
 }
+
+// ---------------- Installable app (offline support and "Install the app") ----------------
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  let swDone = false;
+  const swV = (document.querySelector('script[src*="app.js"]')?.src.split('?')[1]) || '';
+  const swReg = () => { if (swDone) return; swDone = true; navigator.serviceWorker.register('/sw.js' + (swV ? '?' + swV : '')).catch(() => {}); };
+  if (document.readyState === 'complete') swReg(); else { addEventListener('load', swReg, { once: true }); setTimeout(swReg, 5000); }
+}
+let installEv = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; const b = document.getElementById('appInstall'); if (b) b.hidden = false; });
+addEventListener('appinstalled', () => { installEv = null; const b = document.getElementById('appInstall'); if (b) b.hidden = true; });
+document.getElementById('appInstall')?.addEventListener('click', async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice.catch(() => null); installEv = null; document.getElementById('appInstall').hidden = true; });
