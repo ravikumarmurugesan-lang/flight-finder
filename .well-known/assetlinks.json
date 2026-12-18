@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.holidayflightfinder.app",
+    "sha256_cert_fingerprints": [
+      "15:D0:E3:A0:F2:FE:BE:61:6B:8D:34:C5:4E:26:38:8D:99:95:05:B3:D0:AE:EA:DC:2E:DB:A3:15:77:58:04:85"
+    ]
+  }
+}]
